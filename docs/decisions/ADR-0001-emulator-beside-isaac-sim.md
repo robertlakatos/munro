@@ -15,4 +15,4 @@ Option B. The emulator node subscribes to `/tf` and `/clock` (published by the I
 - The Isaac Sim team only enables the ROS 2 bridge (`/tf`, `/clock`) and launches the node.
 - Objects other than the robot and the capsules are static in v0. The emulator core keeps a pose per scene object, so moving objects can later be driven from `/tf` without changing the architecture.
 - The same physics core can later be wrapped as an Isaac Sim extension (option A) without rewriting it.
-- Estimated effect of people near a muon detector: well below 1 % of the signal; to be confirmed by the "person" and "crowd" golden scenes (T04, T09).
+- Estimated effect of people near a muon detector: well below 1 % of the signal; to be confirmed by the "person" and "crowd" golden scenes (T04, T10).

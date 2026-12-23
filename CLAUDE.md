@@ -61,7 +61,7 @@ tools/           helper scripts (release, validation report)
 
 1. **English only in code:** identifiers, comments, docstrings, logs, config keys, commit messages, PR text. Talk to the user in the language they use.
 2. **Units:** SI; any non-SI or ambiguous quantity carries a unit suffix (`_m`, `_s`, `_ns`, `_rad`, `_deg`, `_pa`, `_kg_m3`, `_gev`, `_pe`, `_c`). No unnamed numeric constants.
-3. **Frames:** X forward, Y left, Z up; world ENU; frame names exactly as in the spec and ADR-0003.
+3. **Frames:** X forward, Y left, Z up; root frame `map` (ENU); frame names exactly as in the spec and ADR-0003.
 4. **Determinism:** all randomness comes from streams derived from (`rng_seed`, component name, capsule id). Same seed + scene + trajectory + version ⇒ identical event stream. Never use global RNG state or wall-clock time in physics.
 5. **No invented physics.** Every physical constant, formula or table cites its source (docstring and `docs/physics_models.md`) or comes from a table file whose metadata states provenance (`own_model`, `reference_data`, `cross_check`, `measured`). Parameters still awaiting measurement are flagged `needs_measurement` and logged at start-up.
 6. **Geant4 code is not copied.** Its public source may be read to understand an algorithm, but implement from the original papers and PDG tables. If any code is ever adapted, stop and ask first: the Geant4 licence then requires its notice and attribution.
