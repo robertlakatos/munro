@@ -51,7 +51,7 @@ Add one entry per question. The user answers here or in the linked issue.
 - Question: spec §2 says the library runs on "the interpreter bundled with Isaac Sim"; CLAUDE.md §6 says Python 3.12 (system Python of Jazzy). If the Isaac Sim 6.2 interpreter differs, which is the floor?
 - Recommendation: support both; set `requires-python` to the lower of the two once the Isaac Sim 6.2 version is checked in its documentation (T03/T11).
 - Finding (T03, 2026-12-23): the Isaac Sim 6.2 documentation states "Isaac Sim requires Python 3.12" (https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_python.html), the same as ROS 2 Jazzy. T03 therefore sets `requires-python = ">=3.12"` and the ruff target to py312; T11 re-checks this against the installed Isaac Sim.
-- Answer:
+- Answer: Python 3.12 as the floor for ROS 2 Jazzy and Isaac Sim 6.2 (user, 2026-12-23); T11 re-checks it against the installed Isaac Sim.
 
 ## Q08 – Deck height of the pod (T01, 2026-12-23)
 - Question: ADR-0004 replaces the vehicle bay with a 0.06 m base skirt but does not give the deck height above the foot.
@@ -85,18 +85,18 @@ Add one entry per question. The user answers here or in the linked issue.
 - Options: (a) YAML 1.2 core schema; (b) YAML 1.1 as PyYAML reads it; (c) only values on which both agree, everything else is an error.
 - Recommendation: (a), stated in spec §7 at the next interface change. Every file that is valid today reads the same; only files that rely on a 1.1 quirk change.
 - Temporary choice in code (marked `# QUESTION(Q12)` in `cosmic_core/config.py`): (a); the loader also rejects duplicate keys.
-- Answer:
+- Answer: (a), YAML 1.2 core schema; duplicate keys are an error (user, 2026-12-23). Spec §7 states it at the next interface change.
 
 ## Q13 – Pressure as a time series file (T03, 2026-12-23)
 - Question: the spec §7 example says `atmosphere.pressure_pa` "may be a time series file instead", but no file format, interpolation or time base is specified.
 - Options: (a) only a number in interface 0.3; the time series format is specified with the emulator task that needs it (T06/T07) together with a minor version bump; (b) accept a string path now and leave its format open.
 - Recommendation: (a). Accepting an unspecified file would make the interface depend on a format nobody has defined.
 - Temporary choice in code (marked `QUESTION(Q13)` in the JSON Schema `$comment` and in `cosmic_core/config.py`): (a), the schema accepts only a number.
-- Answer:
+- Answer: (a), a number only in interface 0.3; the time series format comes with the task that needs it (user, 2026-12-23).
 
 ## Q14 – Which task reproduces the planner vectors? (T03, 2026-12-23)
 - Question: the T03 acceptance criterion says "All Lean vectors reproduced exactly", but `capsules_needed.json`, `plans.json` and `check_plan.json` test the capsule count, schedule and plan validator, which belong to `cosmic_planner` (T08), not to `cosmic_core`.
 - Options: (a) T03 reproduces the core vectors (`channel_map`, `seed_streams`, `config_rules`); T08 reproduces the planner vectors; a T03 test lists the owner of every vector file so none is forgotten; (b) put the plan validator into `cosmic_core` now.
 - Recommendation: (a): it keeps the package boundaries of CLAUDE.md §4.
 - Temporary choice: (a); `python/cosmic_core/tests/test_vectors.py::VECTOR_OWNERS` fails when a vector file has no owner.
-- Answer:
+- Answer: (a), the planner vectors are reproduced in T08 (user, 2026-12-23).
