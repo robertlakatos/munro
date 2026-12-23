@@ -1,0 +1,23 @@
+[project]
+name = "cosmic-scene"
+version = "0.3.0"
+description = "Munro scenes: pod asset generation, USD loading with cosmic:* material resolution, scene validator and test scenes."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "cosmic-core",
+    "numpy>=2.5",
+    "trimesh>=5.2",
+    "usd-core>=26.11",
+]
+
+[project.scripts]
+cosmic-scene = "cosmic_scene.cli:main"
+
+[tool.uv.sources]
+cosmic-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"

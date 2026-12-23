@@ -14,8 +14,9 @@ from hypothesis import HealthCheck, settings
 # Import every workspace package before collection. With --import-mode=importlib pytest names a
 # test module after its path ("cosmic_core.tests.test_x") and, if "cosmic_core" is not imported
 # yet, binds that name to the project directory python/cosmic_core/ as a namespace package, which
-# hides the installed package. Importing it here first keeps the real package in sys.modules.
+# hides the installed package. Importing the packages here first keeps them in sys.modules.
 import cosmic_core  # noqa: F401
+import cosmic_scene  # noqa: F401
 
 #: CLAUDE.md section 7: the ci profile runs at least 200 examples per property, reproducibly.
 CI_EXAMPLES = 200
