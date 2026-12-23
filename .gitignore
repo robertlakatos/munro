@@ -1,0 +1,54 @@
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+mutants/
+.mutmut-cache
+.ipynb_checkpoints/
+
+# --- uv / virtual environments ---------------------------------------------
+.venv/
+venv/
+.python-version.local
+
+# --- colcon / ROS 2 workspace ----------------------------------------------
+# build/ is already ignored above
+install/
+log/
+
+# --- Lean 4 / lake ----------------------------------------------------------
+.lake/
+lake-packages/
+
+# --- Data -------------------------------------------------------------------
+# HDF5 is ignored except where it is versioned reference or golden data.
+# QUESTION(Q02): physics tables under tables/ may need to be versioned too.
+*.h5
+!tests/golden/**/*.h5
+!physics/reference/**/*.h5
+
+# --- Editors and OS ---------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+.DS_Store
+
+# --- Local secrets and agent settings ---------------------------------------
+.env
+.env.*
+.claude/settings.local.json

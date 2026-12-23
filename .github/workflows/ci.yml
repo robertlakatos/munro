@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Repository hygiene (T00). Later tasks add jobs (python-quality, lean, ros2, ...).
+  repo-checks:
+    name: repo-checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: No sorry/admit/axiom in formal/
+        run: python3 tools/check_repo.py formal
+
+      - name: Markdown links resolve
+        run: python3 tools/check_repo.py links
+
+      - name: Repository layout
+        run: python3 tools/check_repo.py layout

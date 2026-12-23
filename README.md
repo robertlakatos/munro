@@ -1,9 +1,31 @@
 # Munro – Muon–Neutron Robot
 
-Simulation and onboard software for a robot system that uses natural cosmic rays: detector capsules placed by a carrier robot image structures from below with muons, and a carried capsule maps soil moisture with cosmic-ray neutrons.
+Simulation and onboard software for a robot system that uses natural cosmic rays: detector capsules (pods) placed by a carrier robot image structures from below with muons, and a carried pod maps soil moisture with cosmic-ray neutrons.
 
-- Project brief for contributors and coding agents: [CLAUDE.md](CLAUDE.md)
-- Interface specification: [docs/spec.md](docs/spec.md)
-- Decisions: [docs/decisions](docs/decisions)
-- Tasks and progress: [docs/tasks](docs/tasks), [docs/STATUS.md](docs/STATUS.md)
-- Open questions: [QUESTIONS.md](QUESTIONS.md)
+**Milestone 1** delivers a detector emulator that publishes realistic raw detector data over ROS 2 (Jazzy), in exactly the format the real hardware will use, plus the deployment planner, tools, tests and documentation. Everything except the final Isaac Sim 6.2 smoke test runs without Isaac Sim and without a GPU.
+
+## Where to look
+
+| What | Where |
+| --- | --- |
+| Project brief for contributors and coding agents | [CLAUDE.md](CLAUDE.md) |
+| Interface specification (frames, units, messages, USD schema, environment file) | [docs/spec.md](docs/spec.md) |
+| Architecture decisions | [docs/decisions](docs/decisions) |
+| Task cards and progress | [docs/tasks](docs/tasks), [docs/STATUS.md](docs/STATUS.md) |
+| Open questions | [QUESTIONS.md](QUESTIONS.md) |
+| ROS 2 messages | [ros2/cosmic_sensor_msgs](ros2/cosmic_sensor_msgs) |
+| 3D assets (USD, GLB, STL) | [assets/cosmic_v0](assets/cosmic_v0) |
+
+## Working on a task
+
+Each task card in `docs/tasks/` is a GitHub issue on the project board (milestone *M1 – Emulator in the loop*). One task = one branch `task/TNN-short-slug` = one pull request; CI must pass and the maintainer merges.
+
+Repository checks that CI runs on every pull request:
+
+```bash
+python3 tools/check_repo.py all   # Lean sorry/admit/axiom, Markdown links, layout
+```
+
+## Licence
+
+All rights reserved until a licence is chosen (see [LICENSE](LICENSE) and [QUESTIONS.md](QUESTIONS.md), Q01).
