@@ -1,0 +1,13 @@
+# Normalise line endings for text files.
+* text=auto eol=lf
+
+# Binary formats: never diff or merge as text.
+*.glb  binary
+*.stl  binary
+*.h5   binary
+*.usdc binary
+*.png  binary
+*.npz  binary
+
+# Git LFS is not enabled: no file is larger than 5 MB yet (checked in T00).
+# Before committing a file > 5 MB, ask the user whether to enable Git LFS.
