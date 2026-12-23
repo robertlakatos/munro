@@ -130,7 +130,7 @@ A pod is a standalone detector capsule that stands on the ground on a flat foot.
 | Base skirt and foot | 0.060 m high skirt within the 0.50 m shell outline, ending in a flat foot; exact foot geometry is set in T04 with the robot team |
 | Deck | Aluminium, Ø 0.488 m, 0.010 m thick; underside at 0.060 m, top face (`<p>detector_mount`) at 0.070 m |
 | Grip band for the carrier's arm | Ring band on the shell at 0.42–0.48 m above the foot; exact geometry with the robot team |
-| Mass | Computed from the generated pod asset in T04 (the 0.1.0 capsule with shell, deck and detector was ≈ 31.4 kg) |
+| Mass | ≈ 34.0 kg, computed from the generated pod asset (T04: 14.8 kg pod parts, 19.2 kg detector); the 0.1.0 capsule was ≈ 31.4 kg |
 | Levelling | Deck horizontal when the pod stands level; static tilt below ≈ 5 mrad, or measured by `<p>imu_link` and corrected |
 
 **Carrier interface (requirements on the carrier)**
@@ -401,7 +401,7 @@ The pod USD references the detector head USD; together they carry the frames of 
 | `cosmic_pod_v0.stl` | STL | Solid parts of pod and detector merged, values in metres | Only for tools that read nothing else |
 | `cosmic_detector_head_v0.usda` / `.glb` / `.stl` | as above | Detector assembly only, root `detector_mount` | Used by the pod; also usable alone |
 | `cosmic_capsule_v0.usda` / `.glb` / `.stl` | as above | 0.1.0 capsule with vehicle bay and sensor zones | Reference only; not used by the emulator |
-| `build_capsule.py`, `build_detector_head.py` | Python | Scripts that generate the 0.1.0 files | Moved into `python/cosmic_scene/assets/` in T04, which also generates the pod |
+| `build_capsule.py`, `build_detector_head.py` | Python | Scripts that generate the 0.1.0 files | Kept for reference; ported in T04 to `python/cosmic_scene/assets/` (`cosmic-scene build-assets`), which also generates the pod and regenerates the detector head byte for byte |
 
 **Frame prefixes in USD:** the asset carries unprefixed frame names (`capsule_footprint`, `detector_mount`, …). When a pod is placed in a scene, its `capsule_id` gives the prefix that the emulator and the ROS 2 side use for its frames and topics.
 
@@ -417,7 +417,7 @@ The pod USD references the detector head USD; together they carry the frames of 
 
 **Open items for later versions**
 
-- [ ] Carrier robot: grip band geometry, foot geometry and carrier deck height (robot team).
+- [ ] Carrier robot: grip band geometry, foot geometry and carrier deck height (robot team). T04 uses placeholders: a 10 mm aluminium skirt ring whose bottom face is the foot, and a 6 mm aluminium grip band outside the shell (QUESTIONS.md Q15).
 - [ ] Power supply and data link of a deployed pod (battery, radio) (robot team).
 - [ ] How pods are identified in a USD stage (for the Isaac Sim extension; QUESTIONS.md Q09).
 - [ ] Mounting brackets between the posts and the tracker plates, and post stiffness (Ø 8 mm posts are a placeholder).
@@ -438,6 +438,7 @@ Decision: ADR-0006 (QUESTIONS.md Q03). Under the versioning rule of section 2 th
 - The `capsules` list must have at least one entry.
 - Range rules stated as inclusive and compared as IEEE 754 doubles.
 - `cosmic_sensor_msgs` 0.3.0: only `INTERFACE_VERSION` changes; no message field changes.
+- Editorial (T04, no interface change): pod mass computed from the generated asset; asset scripts ported to `cosmic_scene`; placeholder foot and grip band geometry noted in the appendix.
 
 ### 0.2 (interface 0.2.0) – 2026-12-23
 

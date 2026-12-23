@@ -100,3 +100,25 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a): it keeps the package boundaries of CLAUDE.md §4.
 - Temporary choice: (a); `python/cosmic_core/tests/test_vectors.py::VECTOR_OWNERS` fails when a vector file has no owner.
 - Answer: (a), the planner vectors are reproduced in T08 (user, 2026-12-23).
+
+## Q15 – Skirt, foot and grip band geometry of the pod (T04, 2026-12-23)
+- Question: spec §4 leaves the exact foot and grip band geometry to T04 "with the robot team", who are not involved yet. What goes into `cosmic_pod_v0.usda`?
+- Options: (a) placeholders now: the skirt is a 10 mm aluminium ring (r 0.240–0.250 m, z 0–0.060 m) whose bottom face is the annular foot, and the grip band is a 6 mm aluminium ring outside the shell (r 0.250–0.256 m, z 0.42–0.48 m); replace them when the robot team decides; (b) leave skirt and band out until then.
+- Recommendation: (a). The parts add ≈ 4 kg of aluminium and do not touch the view upward. All solids are watertight and touch their neighbours only at faces, so ray crossings pair up.
+- Temporary choice in code (marked `QUESTION(Q15)` in `cosmic_scene/assets/pod.py`): (a).
+- Answer:
+
+## Q16 – Soil-moisture raster format and terrain conventions (T04, 2026-12-23)
+- Question: spec §6 asks for "a single-band raster of volumetric water content (m³/m³), aligned to the terrain" but defines no file format and no georeference. It also does not say whether the raster is mandatory, which prim is the terrain, or which prim is the "stage root prim" for `cosmic:environmentConfig` (§7).
+- Options: (a) a NumPy `.npz` archive with `vwc_m3_m3 [iy, ix]`, `origin_m` (lower-left corner in the terrain prim's own frame), `resolution_m` and `metadata_json`, written uncompressed with fixed timestamps; (b) GeoTIFF (needs GDAL or rasterio and a CRS convention).
+- Further conventions in code: a terrain is any prim that carries one of the terrain attributes; `cosmic:soilMoistureDefault`, `cosmic:soilBulkDensity_kg_m3` and `cosmic:latticeWater_kg_kg` are required on it; the raster is optional and must lie inside the terrain's own xy extent with the cell size given by `cosmic:soilMoistureMapResolution_m`; the "stage root prim" is the default prim.
+- Recommendation: (a) for v0, written into spec §6 with the next interface change; (b) only if real field data arrive as GeoTIFF (a converter can then produce (a)).
+- Temporary choice in code (marked `QUESTION(Q16)` in `cosmic_scene/raster.py`): (a) and the conventions above.
+- Answer:
+
+## Q17 – Material of people in the test scenes (T04, 2026-12-23)
+- Question: `person_near_detector` and `crowd` need a body material, but the library of spec §6 has no tissue entry.
+- Options: (a) `water` (a body is ≈ 60–70 % water; soft tissue has a density of ≈ 1.03 g/cm³ and ≈ 10 % hydrogen by mass, close to water's 11.2 %); (b) add an ICRU soft-tissue entry to the library, which is an interface change (spec §6, minor version, ADR).
+- Recommendation: (a) for the v0 test scenes; consider (b) with the neutron model in T05/T06 if the hydrogen difference matters.
+- Temporary choice in code (marked `QUESTION(Q17)` in `cosmic_scene/scenes.py`): (a), a water cylinder of radius 0.11 m and height 1.75 m (≈ 66 kg).
+- Answer:
