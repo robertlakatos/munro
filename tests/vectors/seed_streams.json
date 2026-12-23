@@ -1,0 +1,262 @@
+{
+  "generator": "lake exe gen_vectors",
+  "source": "formal/MunroFormal/Seed.lean",
+  "description": "packed = seed*2^32 + component*2^16 + capsule (seed < 2^32, component < 2^16, capsule < 2^16); stream_seed = mix64(packed + 0x9e3779b97f4a7c15 mod 2^64), the first SplitMix64 output for state packed",
+  "splitmix64_reference": {
+    "state": 0,
+    "outputs": [16294208416658607535, 7960286522194355700, 487617019471545679, 17909611376780542444, 1961750202426094747]
+  },
+  "mix64": [
+    {
+      "input": 0,
+      "output": 0
+    },
+    {
+      "input": 1,
+      "output": 6238072747940578789
+    },
+    {
+      "input": 2,
+      "output": 15839785061582574730
+    },
+    {
+      "input": 9223372036854775808,
+      "output": 2720858781877447050
+    },
+    {
+      "input": 18446744073709551615,
+      "output": 13029008266876403067
+    },
+    {
+      "input": 1311768467463790320,
+      "output": 10820449572363811078
+    }
+  ],
+  "streams": [
+    {
+      "seed": 0,
+      "component": 0,
+      "capsule": 0,
+      "packed": 0,
+      "stream_seed": 16294208416658607535
+    },
+    {
+      "seed": 0,
+      "component": 0,
+      "capsule": 1,
+      "packed": 1,
+      "stream_seed": 10451216379200822465
+    },
+    {
+      "seed": 0,
+      "component": 1,
+      "capsule": 0,
+      "packed": 65536,
+      "stream_seed": 696566373075308979
+    },
+    {
+      "seed": 1,
+      "component": 0,
+      "capsule": 0,
+      "packed": 4294967296,
+      "stream_seed": 14135772400868000056
+    },
+    {
+      "seed": 4294967295,
+      "component": 65535,
+      "capsule": 65535,
+      "packed": 18446744073709551615,
+      "stream_seed": 16490336266968443936
+    },
+    {
+      "seed": 4294967295,
+      "component": 0,
+      "capsule": 0,
+      "packed": 18446744069414584320,
+      "stream_seed": 2422867594093899797
+    },
+    {
+      "seed": 0,
+      "component": 65535,
+      "capsule": 0,
+      "packed": 4294901760,
+      "stream_seed": 10281663472872459454
+    },
+    {
+      "seed": 0,
+      "component": 0,
+      "capsule": 65535,
+      "packed": 65535,
+      "stream_seed": 14920253348123270518
+    },
+    {
+      "seed": 20261123,
+      "component": 0,
+      "capsule": 0,
+      "packed": 87020860665233408,
+      "stream_seed": 6252988584563772611
+    },
+    {
+      "seed": 20261123,
+      "component": 0,
+      "capsule": 1,
+      "packed": 87020860665233409,
+      "stream_seed": 13915611032906100997
+    },
+    {
+      "seed": 20261123,
+      "component": 0,
+      "capsule": 2,
+      "packed": 87020860665233410,
+      "stream_seed": 12786133986940265936
+    },
+    {
+      "seed": 20261123,
+      "component": 0,
+      "capsule": 3,
+      "packed": 87020860665233411,
+      "stream_seed": 11889885083229231993
+    },
+    {
+      "seed": 20261123,
+      "component": 1,
+      "capsule": 0,
+      "packed": 87020860665298944,
+      "stream_seed": 4062515457328745379
+    },
+    {
+      "seed": 20261123,
+      "component": 1,
+      "capsule": 1,
+      "packed": 87020860665298945,
+      "stream_seed": 2777726039434458749
+    },
+    {
+      "seed": 20261123,
+      "component": 1,
+      "capsule": 2,
+      "packed": 87020860665298946,
+      "stream_seed": 16050030990549223274
+    },
+    {
+      "seed": 20261123,
+      "component": 1,
+      "capsule": 3,
+      "packed": 87020860665298947,
+      "stream_seed": 4038993903791791019
+    },
+    {
+      "seed": 20261123,
+      "component": 2,
+      "capsule": 0,
+      "packed": 87020860665364480,
+      "stream_seed": 16805501150270677602
+    },
+    {
+      "seed": 20261123,
+      "component": 2,
+      "capsule": 1,
+      "packed": 87020860665364481,
+      "stream_seed": 12155611535485483440
+    },
+    {
+      "seed": 20261123,
+      "component": 2,
+      "capsule": 2,
+      "packed": 87020860665364482,
+      "stream_seed": 13224433526970218755
+    },
+    {
+      "seed": 20261123,
+      "component": 2,
+      "capsule": 3,
+      "packed": 87020860665364483,
+      "stream_seed": 1753619173763907798
+    },
+    {
+      "seed": 20261123,
+      "component": 3,
+      "capsule": 0,
+      "packed": 87020860665430016,
+      "stream_seed": 5740035518269431415
+    },
+    {
+      "seed": 20261123,
+      "component": 3,
+      "capsule": 1,
+      "packed": 87020860665430017,
+      "stream_seed": 13905089132269232584
+    },
+    {
+      "seed": 20261123,
+      "component": 3,
+      "capsule": 2,
+      "packed": 87020860665430018,
+      "stream_seed": 2997310213803130773
+    },
+    {
+      "seed": 20261123,
+      "component": 3,
+      "capsule": 3,
+      "packed": 87020860665430019,
+      "stream_seed": 8934195344702164083
+    }
+  ],
+  "streams_invalid": [
+    {
+      "seed": 4294967296,
+      "component": 0,
+      "capsule": 0
+    },
+    {
+      "seed": 0,
+      "component": 65536,
+      "capsule": 0
+    },
+    {
+      "seed": 0,
+      "component": 0,
+      "capsule": 65536
+    },
+    {
+      "seed": 18446744073709551615,
+      "component": 0,
+      "capsule": 0
+    }
+  ],
+  "capsule_index": [
+    {
+      "capsule_id": "",
+      "capsule_index": 0
+    },
+    {
+      "capsule_id": "c00",
+      "capsule_index": 0
+    },
+    {
+      "capsule_id": "c01",
+      "capsule_index": 1
+    },
+    {
+      "capsule_id": "c02",
+      "capsule_index": 2
+    },
+    {
+      "capsule_id": "c09",
+      "capsule_index": 9
+    },
+    {
+      "capsule_id": "c10",
+      "capsule_index": 10
+    },
+    {
+      "capsule_id": "c42",
+      "capsule_index": 42
+    },
+    {
+      "capsule_id": "c99",
+      "capsule_index": 99
+    }
+  ],
+  "capsule_index_invalid": ["c", "c1", "c001", "c100", "C01", "c0a", "ca0", "x01", " c01", "c01 ", "c-1", "c+1", "01", "c١٢", "c０１"]
+}

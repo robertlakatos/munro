@@ -1,0 +1,984 @@
+{
+  "generator": "lake exe gen_vectors",
+  "source": "formal/MunroFormal/ChannelMap.lean",
+  "description": "channel_id = 26*plane + 13*layer + bar; encode and decode are mutually inverse on 0..77",
+  "num_channels": 78,
+  "encode": [
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 0,
+      "channel_id": 0
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 1,
+      "channel_id": 1
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 2,
+      "channel_id": 2
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 3,
+      "channel_id": 3
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 4,
+      "channel_id": 4
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 5,
+      "channel_id": 5
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 6,
+      "channel_id": 6
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 7,
+      "channel_id": 7
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 8,
+      "channel_id": 8
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 9,
+      "channel_id": 9
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 10,
+      "channel_id": 10
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 11,
+      "channel_id": 11
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 12,
+      "channel_id": 12
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 0,
+      "channel_id": 13
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 1,
+      "channel_id": 14
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 2,
+      "channel_id": 15
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 3,
+      "channel_id": 16
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 4,
+      "channel_id": 17
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 5,
+      "channel_id": 18
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 6,
+      "channel_id": 19
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 7,
+      "channel_id": 20
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 8,
+      "channel_id": 21
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 9,
+      "channel_id": 22
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 10,
+      "channel_id": 23
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 11,
+      "channel_id": 24
+    },
+    {
+      "plane": 0,
+      "layer": 1,
+      "bar": 12,
+      "channel_id": 25
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 0,
+      "channel_id": 26
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 1,
+      "channel_id": 27
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 2,
+      "channel_id": 28
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 3,
+      "channel_id": 29
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 4,
+      "channel_id": 30
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 5,
+      "channel_id": 31
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 6,
+      "channel_id": 32
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 7,
+      "channel_id": 33
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 8,
+      "channel_id": 34
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 9,
+      "channel_id": 35
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 10,
+      "channel_id": 36
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 11,
+      "channel_id": 37
+    },
+    {
+      "plane": 1,
+      "layer": 0,
+      "bar": 12,
+      "channel_id": 38
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 0,
+      "channel_id": 39
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 1,
+      "channel_id": 40
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 2,
+      "channel_id": 41
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 3,
+      "channel_id": 42
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 4,
+      "channel_id": 43
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 5,
+      "channel_id": 44
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 6,
+      "channel_id": 45
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 7,
+      "channel_id": 46
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 8,
+      "channel_id": 47
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 9,
+      "channel_id": 48
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 10,
+      "channel_id": 49
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 11,
+      "channel_id": 50
+    },
+    {
+      "plane": 1,
+      "layer": 1,
+      "bar": 12,
+      "channel_id": 51
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 0,
+      "channel_id": 52
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 1,
+      "channel_id": 53
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 2,
+      "channel_id": 54
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 3,
+      "channel_id": 55
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 4,
+      "channel_id": 56
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 5,
+      "channel_id": 57
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 6,
+      "channel_id": 58
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 7,
+      "channel_id": 59
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 8,
+      "channel_id": 60
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 9,
+      "channel_id": 61
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 10,
+      "channel_id": 62
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 11,
+      "channel_id": 63
+    },
+    {
+      "plane": 2,
+      "layer": 0,
+      "bar": 12,
+      "channel_id": 64
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 0,
+      "channel_id": 65
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 1,
+      "channel_id": 66
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 2,
+      "channel_id": 67
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 3,
+      "channel_id": 68
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 4,
+      "channel_id": 69
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 5,
+      "channel_id": 70
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 6,
+      "channel_id": 71
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 7,
+      "channel_id": 72
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 8,
+      "channel_id": 73
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 9,
+      "channel_id": 74
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 10,
+      "channel_id": 75
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 11,
+      "channel_id": 76
+    },
+    {
+      "plane": 2,
+      "layer": 1,
+      "bar": 12,
+      "channel_id": 77
+    }
+  ],
+  "encode_invalid": [
+    {
+      "plane": 3,
+      "layer": 0,
+      "bar": 0
+    },
+    {
+      "plane": 0,
+      "layer": 2,
+      "bar": 0
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 13
+    },
+    {
+      "plane": 3,
+      "layer": 2,
+      "bar": 13
+    },
+    {
+      "plane": 255,
+      "layer": 0,
+      "bar": 0
+    },
+    {
+      "plane": 0,
+      "layer": 255,
+      "bar": 0
+    },
+    {
+      "plane": 0,
+      "layer": 0,
+      "bar": 255
+    }
+  ],
+  "decode": [
+    {
+      "channel_id": 0,
+      "plane": 0,
+      "layer": 0,
+      "bar": 0
+    },
+    {
+      "channel_id": 1,
+      "plane": 0,
+      "layer": 0,
+      "bar": 1
+    },
+    {
+      "channel_id": 2,
+      "plane": 0,
+      "layer": 0,
+      "bar": 2
+    },
+    {
+      "channel_id": 3,
+      "plane": 0,
+      "layer": 0,
+      "bar": 3
+    },
+    {
+      "channel_id": 4,
+      "plane": 0,
+      "layer": 0,
+      "bar": 4
+    },
+    {
+      "channel_id": 5,
+      "plane": 0,
+      "layer": 0,
+      "bar": 5
+    },
+    {
+      "channel_id": 6,
+      "plane": 0,
+      "layer": 0,
+      "bar": 6
+    },
+    {
+      "channel_id": 7,
+      "plane": 0,
+      "layer": 0,
+      "bar": 7
+    },
+    {
+      "channel_id": 8,
+      "plane": 0,
+      "layer": 0,
+      "bar": 8
+    },
+    {
+      "channel_id": 9,
+      "plane": 0,
+      "layer": 0,
+      "bar": 9
+    },
+    {
+      "channel_id": 10,
+      "plane": 0,
+      "layer": 0,
+      "bar": 10
+    },
+    {
+      "channel_id": 11,
+      "plane": 0,
+      "layer": 0,
+      "bar": 11
+    },
+    {
+      "channel_id": 12,
+      "plane": 0,
+      "layer": 0,
+      "bar": 12
+    },
+    {
+      "channel_id": 13,
+      "plane": 0,
+      "layer": 1,
+      "bar": 0
+    },
+    {
+      "channel_id": 14,
+      "plane": 0,
+      "layer": 1,
+      "bar": 1
+    },
+    {
+      "channel_id": 15,
+      "plane": 0,
+      "layer": 1,
+      "bar": 2
+    },
+    {
+      "channel_id": 16,
+      "plane": 0,
+      "layer": 1,
+      "bar": 3
+    },
+    {
+      "channel_id": 17,
+      "plane": 0,
+      "layer": 1,
+      "bar": 4
+    },
+    {
+      "channel_id": 18,
+      "plane": 0,
+      "layer": 1,
+      "bar": 5
+    },
+    {
+      "channel_id": 19,
+      "plane": 0,
+      "layer": 1,
+      "bar": 6
+    },
+    {
+      "channel_id": 20,
+      "plane": 0,
+      "layer": 1,
+      "bar": 7
+    },
+    {
+      "channel_id": 21,
+      "plane": 0,
+      "layer": 1,
+      "bar": 8
+    },
+    {
+      "channel_id": 22,
+      "plane": 0,
+      "layer": 1,
+      "bar": 9
+    },
+    {
+      "channel_id": 23,
+      "plane": 0,
+      "layer": 1,
+      "bar": 10
+    },
+    {
+      "channel_id": 24,
+      "plane": 0,
+      "layer": 1,
+      "bar": 11
+    },
+    {
+      "channel_id": 25,
+      "plane": 0,
+      "layer": 1,
+      "bar": 12
+    },
+    {
+      "channel_id": 26,
+      "plane": 1,
+      "layer": 0,
+      "bar": 0
+    },
+    {
+      "channel_id": 27,
+      "plane": 1,
+      "layer": 0,
+      "bar": 1
+    },
+    {
+      "channel_id": 28,
+      "plane": 1,
+      "layer": 0,
+      "bar": 2
+    },
+    {
+      "channel_id": 29,
+      "plane": 1,
+      "layer": 0,
+      "bar": 3
+    },
+    {
+      "channel_id": 30,
+      "plane": 1,
+      "layer": 0,
+      "bar": 4
+    },
+    {
+      "channel_id": 31,
+      "plane": 1,
+      "layer": 0,
+      "bar": 5
+    },
+    {
+      "channel_id": 32,
+      "plane": 1,
+      "layer": 0,
+      "bar": 6
+    },
+    {
+      "channel_id": 33,
+      "plane": 1,
+      "layer": 0,
+      "bar": 7
+    },
+    {
+      "channel_id": 34,
+      "plane": 1,
+      "layer": 0,
+      "bar": 8
+    },
+    {
+      "channel_id": 35,
+      "plane": 1,
+      "layer": 0,
+      "bar": 9
+    },
+    {
+      "channel_id": 36,
+      "plane": 1,
+      "layer": 0,
+      "bar": 10
+    },
+    {
+      "channel_id": 37,
+      "plane": 1,
+      "layer": 0,
+      "bar": 11
+    },
+    {
+      "channel_id": 38,
+      "plane": 1,
+      "layer": 0,
+      "bar": 12
+    },
+    {
+      "channel_id": 39,
+      "plane": 1,
+      "layer": 1,
+      "bar": 0
+    },
+    {
+      "channel_id": 40,
+      "plane": 1,
+      "layer": 1,
+      "bar": 1
+    },
+    {
+      "channel_id": 41,
+      "plane": 1,
+      "layer": 1,
+      "bar": 2
+    },
+    {
+      "channel_id": 42,
+      "plane": 1,
+      "layer": 1,
+      "bar": 3
+    },
+    {
+      "channel_id": 43,
+      "plane": 1,
+      "layer": 1,
+      "bar": 4
+    },
+    {
+      "channel_id": 44,
+      "plane": 1,
+      "layer": 1,
+      "bar": 5
+    },
+    {
+      "channel_id": 45,
+      "plane": 1,
+      "layer": 1,
+      "bar": 6
+    },
+    {
+      "channel_id": 46,
+      "plane": 1,
+      "layer": 1,
+      "bar": 7
+    },
+    {
+      "channel_id": 47,
+      "plane": 1,
+      "layer": 1,
+      "bar": 8
+    },
+    {
+      "channel_id": 48,
+      "plane": 1,
+      "layer": 1,
+      "bar": 9
+    },
+    {
+      "channel_id": 49,
+      "plane": 1,
+      "layer": 1,
+      "bar": 10
+    },
+    {
+      "channel_id": 50,
+      "plane": 1,
+      "layer": 1,
+      "bar": 11
+    },
+    {
+      "channel_id": 51,
+      "plane": 1,
+      "layer": 1,
+      "bar": 12
+    },
+    {
+      "channel_id": 52,
+      "plane": 2,
+      "layer": 0,
+      "bar": 0
+    },
+    {
+      "channel_id": 53,
+      "plane": 2,
+      "layer": 0,
+      "bar": 1
+    },
+    {
+      "channel_id": 54,
+      "plane": 2,
+      "layer": 0,
+      "bar": 2
+    },
+    {
+      "channel_id": 55,
+      "plane": 2,
+      "layer": 0,
+      "bar": 3
+    },
+    {
+      "channel_id": 56,
+      "plane": 2,
+      "layer": 0,
+      "bar": 4
+    },
+    {
+      "channel_id": 57,
+      "plane": 2,
+      "layer": 0,
+      "bar": 5
+    },
+    {
+      "channel_id": 58,
+      "plane": 2,
+      "layer": 0,
+      "bar": 6
+    },
+    {
+      "channel_id": 59,
+      "plane": 2,
+      "layer": 0,
+      "bar": 7
+    },
+    {
+      "channel_id": 60,
+      "plane": 2,
+      "layer": 0,
+      "bar": 8
+    },
+    {
+      "channel_id": 61,
+      "plane": 2,
+      "layer": 0,
+      "bar": 9
+    },
+    {
+      "channel_id": 62,
+      "plane": 2,
+      "layer": 0,
+      "bar": 10
+    },
+    {
+      "channel_id": 63,
+      "plane": 2,
+      "layer": 0,
+      "bar": 11
+    },
+    {
+      "channel_id": 64,
+      "plane": 2,
+      "layer": 0,
+      "bar": 12
+    },
+    {
+      "channel_id": 65,
+      "plane": 2,
+      "layer": 1,
+      "bar": 0
+    },
+    {
+      "channel_id": 66,
+      "plane": 2,
+      "layer": 1,
+      "bar": 1
+    },
+    {
+      "channel_id": 67,
+      "plane": 2,
+      "layer": 1,
+      "bar": 2
+    },
+    {
+      "channel_id": 68,
+      "plane": 2,
+      "layer": 1,
+      "bar": 3
+    },
+    {
+      "channel_id": 69,
+      "plane": 2,
+      "layer": 1,
+      "bar": 4
+    },
+    {
+      "channel_id": 70,
+      "plane": 2,
+      "layer": 1,
+      "bar": 5
+    },
+    {
+      "channel_id": 71,
+      "plane": 2,
+      "layer": 1,
+      "bar": 6
+    },
+    {
+      "channel_id": 72,
+      "plane": 2,
+      "layer": 1,
+      "bar": 7
+    },
+    {
+      "channel_id": 73,
+      "plane": 2,
+      "layer": 1,
+      "bar": 8
+    },
+    {
+      "channel_id": 74,
+      "plane": 2,
+      "layer": 1,
+      "bar": 9
+    },
+    {
+      "channel_id": 75,
+      "plane": 2,
+      "layer": 1,
+      "bar": 10
+    },
+    {
+      "channel_id": 76,
+      "plane": 2,
+      "layer": 1,
+      "bar": 11
+    },
+    {
+      "channel_id": 77,
+      "plane": 2,
+      "layer": 1,
+      "bar": 12
+    }
+  ],
+  "decode_invalid": [78, 79, 100, 255, 256, 65535]
+}
