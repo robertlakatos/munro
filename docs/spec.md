@@ -1,13 +1,13 @@
-# Cosmic sensor robot – Simulation interface specification v0.2
+# Cosmic sensor robot – Simulation interface specification v0.3
 
-Version 0.2 · 2026-12-23 · Master copy in this repository (moved from the shared document on 2026-12-23). Changes from 0.1 are listed in the [changelog](#changelog) at the end.
+Version 0.3 · 2026-12-23 · Master copy in this repository (moved from the shared document on 2026-12-23). Changes from 0.1 are listed in the [changelog](#changelog) at the end.
 
-This specification fixes the interfaces of Milestone 1, so the Isaac Sim team can build the pod asset, the scene and the ROS 2 integration while the physics team builds the emulator. Every decision below is binding for all teams; changes follow the versioning rule in section 2. Architecture decisions that led to this version: ADR-0001 to ADR-0005 in `docs/decisions/`.
+This specification fixes the interfaces of Milestone 1, so the Isaac Sim team can build the pod asset, the scene and the ROS 2 integration while the physics team builds the emulator. Every decision below is binding for all teams; changes follow the versioning rule in section 2. Architecture decisions that led to this version: ADR-0001 to ADR-0006 in `docs/decisions/`.
 
 ## Purpose and status
 
 - **Audience:** Isaac Sim integration team, physics and emulator team, onboard software team, robot (carrier) team.
-- **Document version:** 0.2 (draft). **Interface version:** `cosmic_interface 0.2.0`.
+- **Document version:** 0.3 (draft). **Interface version:** `cosmic_interface 0.3.0`.
 - **Language:** this file is the master. A Hungarian translation of version 0.1 exists in the original shared document and lags behind; if they differ, this file wins.
 - **Companion files** in `assets/cosmic_v0/` (see the appendix): `cosmic_pod_v0.usda` (the pod; generated in T04), `cosmic_detector_head_v0.usda` (detector only, referenced by the pod), each with a `.glb` copy for viewing and a `.stl` copy with geometry only. The 0.1.0 asset `cosmic_capsule_v0.usda` (capsule with vehicle bay) is kept for reference only.
 - **Not covered here:** the physics models (`docs/physics_models.md`, T05), the emulator (T06), test scenes (T04), validation and tolerances (T10) and the release (T12), which build on this document.
@@ -110,8 +110,9 @@ The pod carries no other frames. The 0.1.0 frames `vehicle_mount`, `top_sensor_m
 
 **Random seeds**
 
-- One global `rng_seed` (`uint64`) in the environment file. Each component derives its own stream from (`rng_seed`, component name, `capsule_id`), so every pod has independent streams.
-- The exact derivation (key packing and the SplitMix64 mixing function) is specified by the Lean model of the discrete core (T02) and reproduced by the Python core (T03).
+- One global `rng_seed` (`uint32`, 0 to 4 294 967 295) in the environment file (ADR-0006). Each component derives its own stream from (`rng_seed`, component, `capsule_id`), so every pod has independent streams.
+- **Stream key:** `rng_seed`; the component index, taken from a fixed, append-only registry of emulator components in the Python core (T03), below 2^16; and the capsule index, 0 for the empty `capsule_id` and NN for `cNN`. The key is packed into 64 bits as `rng_seed · 2^32 + component · 2^16 + capsule`.
+- **Stream seed:** the first SplitMix64 output for that packed state, `mix64(packed + 0x9e3779b97f4a7c15 mod 2^64)` (Steele, Lea and Flood 2014; constants of the reference implementation `splitmix64.c`). The packing is injective and `mix64` is invertible, so different keys always give different stream seeds; both are proven in Lean (`formal/`, T02), and the Python core reproduces the Lean test vectors in `tests/vectors/` exactly.
 - Same seed, scene, trajectory and software version must give an identical event stream. Tests run the fast backend in deterministic mode.
 
 ## 4. Pod geometry and carrier interface v0
@@ -190,7 +191,7 @@ The IMU is fixed to the tracker frame, because a tilt error adds directly to the
 
 ## 5. Data contract: ROS 2 messages and topics
 
-The emulator and, later, the real detector publish the same messages from one package, `cosmic_sensor_msgs` 0.2.0; onboard software never reads the `*/cosmic/sim/truth/*` topics.
+The emulator and, later, the real detector publish the same messages from one package, `cosmic_sensor_msgs` 0.3.0; onboard software never reads the `*/cosmic/sim/truth/*` topics.
 
 **Topics** (one set per pod; `<p>` is `<capsule_id>/`, or empty for the single-pod case)
 
@@ -236,7 +237,7 @@ float32 psd_value        # pulse-shape value; neutron/gamma separation is done d
 
 # DetectorHousekeeping.msg
 std_msgs/Header header
-string interface_version          # e.g. "0.2.0"
+string interface_version          # e.g. "0.3.0"
 string capsule_id                 # "c01".."c99", or "" for the single-pod case (new in 0.2.0)
 float32 temperature_c
 float32 pressure_pa
@@ -327,8 +328,8 @@ In v0 soil moisture is a property of the terrain, not of separate prims; buildin
 Each scene loads one YAML file, `cosmic_environment.yaml`, referenced from the stage root prim by the attribute `cosmic:environmentConfig` (asset); the default site is Hungary at 47.5° N, 150 m altitude.
 
 ```yaml
-# cosmic_environment.yaml - interface version 0.2.0
-interface_version: "0.2.0"
+# cosmic_environment.yaml - interface version 0.3.0
+interface_version: "0.3.0"
 
 site:
   latitude_deg: 47.5
@@ -362,27 +363,30 @@ muon_detector:
 
 simulation:
   time_acceleration: 100.0
-  rng_seed: 20261123
+  rng_seed: 20261123             # uint32 (ADR-0006)
   deterministic: true
 ```
 
-**Capsules list:** each entry names one pod by its `capsule_id`. If `capsules` is missing, one pod with an empty `capsule_id` is assumed, which is the 0.1.0 behaviour. The pods' poses are not part of this file; they come from /tf (section 3).
+**Capsules list:** each entry names one pod by its `capsule_id`; an empty list is an error. If `capsules` is missing, one pod with an empty `capsule_id` is assumed, which is the 0.1.0 behaviour. The pods' poses are not part of this file; they come from /tf (section 3).
 
 **Neutron model indexed by height:** the neutron response depends on the height of `<p>neutron_detector_link` above the ground, which the emulator computes from each pod's pose and the terrain. The kernel table therefore has a height axis covering 0.1–1.5 m (ADR-0004); its other axes and the behaviour outside the height range are defined with the model in T05 and T06.
 
 **Tables:** all table files are built by our own code from the models in `docs/physics_models.md` (T05, T06) and stored as versioned HDF5 with provenance metadata (`own_model`, `reference_data`, `cross_check`, `measured`); the Isaac Sim side treats them as opaque inputs passed to the emulator.
+
+Ranges are inclusive unless written as `> 0`; values are compared as IEEE 754 doubles, so NaN is outside every range. The rules are specified and tested in Lean (`formal/MunroFormal/Config.lean`, T02).
 
 | Key | Unit | Allowed range | Who sets it |
 | --- | --- | --- | --- |
 | `site.latitude_deg` | degree | −90 to 90 | Scene author |
 | `site.altitude_m` | m | −500 to 5000 | Scene author |
 | `atmosphere.pressure_pa` | Pa | 50 000 to 110 000 | Scene author or time series |
+| `capsules` | – | at least one entry | Test author |
 | `capsules[].capsule_id` | – | `^(c[0-9]{2})?$`; unique; the empty id only as the single entry | Test author |
 | `cosmic_ray.intensity_scale` | – | 0.5 to 1.5 | Test author |
 | `cosmic_ray.muon_theta_max_deg` | degree | 0 to 89 | Physics team |
 | `neutron.n0_counts_per_hour` | counts/h | > 0 | Physics team |
 | `simulation.time_acceleration` | – | 1 to 10 000 | Test author |
-| `simulation.rng_seed` | – | uint64 | Test author |
+| `simulation.rng_seed` | – | uint32: 0 to 4 294 967 295 | Test author |
 
 ## Appendix: 3D asset files, integration, viewer and open items
 
@@ -424,6 +428,16 @@ The pod USD references the detector head USD; together they carry the frames of 
 - [ ] Numeric tolerances of the definition of done (T10, approved by the user).
 
 ## Changelog
+
+### 0.3 (interface 0.3.0) – 2026-12-23
+
+Decision: ADR-0006 (QUESTIONS.md Q03). Under the versioning rule of section 2 this narrows the accepted environment files, which is a breaking change for files with `rng_seed ≥ 2^32` or an empty `capsules` list; no such file exists, and the version stays 0.x until the user decides otherwise (QUESTIONS.md Q11).
+
+- `simulation.rng_seed` is a `uint32` (0 to 4 294 967 295) instead of a `uint64`, so the seed derivation is provably collision-free.
+- Seed derivation specified in section 3: stream key (`rng_seed`, component index, capsule index), 64-bit packing, SplitMix64 stream seed.
+- The `capsules` list must have at least one entry.
+- Range rules stated as inclusive and compared as IEEE 754 doubles.
+- `cosmic_sensor_msgs` 0.3.0: only `INTERFACE_VERSION` changes; no message field changes.
 
 ### 0.2 (interface 0.2.0) – 2026-12-23
 

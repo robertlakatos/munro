@@ -2,7 +2,7 @@
 
 ROS 2 message definitions for the cosmic sensor detector pod (muon tracker and neutron module).
 The emulator (simulation) and the real detector publish exactly these messages.
-Interface version: `cosmic_interface 0.2.0` (see [docs/spec.md](../../docs/spec.md), section 5). Target: ROS 2 Jazzy on Ubuntu 24.04.
+Interface version: `cosmic_interface 0.3.0` (see [docs/spec.md](../../docs/spec.md), section 5). Target: ROS 2 Jazzy on Ubuntu 24.04.
 
 ## Build
 
@@ -47,6 +47,10 @@ Onboard software must never subscribe to `*/cosmic/sim/truth/*`.
 - SI units; non-SI quantities carry a unit suffix (`_pe`, `_gev`, `_c`, `_g_m3`).
 - Frames carry the pod prefix: `<p>muon_detector_link`, `<p>neutron_detector_link`, `<p>detector_mount`, `<p>imu_link`; the root frame is `map` (ENU). See the specification, section 3.
 - Channel numbering: `channel_id = 26 * plane + 13 * layer + bar`.
+
+## Changes in 0.3.0
+
+- `INTERFACE_VERSION = "0.3.0"`; no field changes (the interface change is in the environment file, ADR-0006).
 
 ## Changes in 0.2.0
 

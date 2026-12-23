@@ -26,8 +26,8 @@ Add one entry per question. The user answers here or in the linked issue.
 ## Q03 – Domain of the seed-derivation proof (T02, 2026-12-23)
 - Question: spec §3/§7 declare `rng_seed` as `uint64`; T02 proves injectivity of the stream-key packing only for `seed < 2^32` (16 + 16 + 32 bits). Which is right?
 - Options: (a) restrict `rng_seed` to `uint32` in spec 0.2 and the config validator; (b) keep `uint64` and prove injectivity of a 96-bit key (seed, component, capsule) before mixing; (c) keep both and document that seeds ≥ 2^32 are not covered.
-- Recommendation: (b) — no interface restriction, and the proof stays simple; decide in T01/T02.
-- Answer:
+- Recommendation (revised 2026-12-23): (a). With (b) the 96-bit key must be compressed to 64 bits, which can never be injective, so (b) gives only a probabilistic guarantee.
+- Answer: (a), `rng_seed` is a `uint32` (user, 2026-12-23; ADR-0006, applied in T02).
 
 ## Q04 – Empty `capsule_id` vs. its pattern (T01, 2026-12-23)
 - Question: ADR-0003 says an empty `capsule_id` gives the 0.1.0 names, but the pattern `^c[0-9]{2}$` does not allow an empty string.
@@ -63,5 +63,19 @@ Add one entry per question. The user answers here or in the linked issue.
 - Options: (a) a token attribute `cosmic:capsuleId` on the pod root prim (additive schema change, minor version); (b) a naming convention for the prim path (e.g. `/World/pods/c01`); (c) only the emulator configuration lists pods, the stage is not inspected.
 - Recommendation: (a), decided with an ADR in T04 before the extension needs it.
 - Temporary choice: spec 0.2 is silent; listed as an open item in the spec appendix.
+- Answer:
+
+## Q10 – What is `positionsNeeded` in T02? (T02, 2026-12-23)
+- Question: the T02 card lists `positionsNeeded` next to `capsulesNeeded`, but defines neither its inputs nor its formula. The number of positions n comes from the coverage planner (T08, greedy set cover), which is geometric and not a discrete formula.
+- Options: (a) no `positionsNeeded` in Lean; n is an input, and the round count `roundsNeeded n k = ⌈n/k⌉` is defined and proven instead; (b) a lower bound such as `⌈v · A / a⌉` (coverage fold × area / field of view) on integers; (c) positions per capsule `⌈n/k⌉` (equal to `roundsNeeded` for the round-robin plan).
+- Recommendation: (a); (b) can be added in T08 if the planner needs it.
+- Temporary choice in code (marked `-- QUESTION(Q10)` in `formal/MunroFormal/CapsuleCount.lean`): (a).
+- Answer:
+
+## Q11 – Version number of the seed-range change (T02, 2026-12-23)
+- Question: ADR-0006 narrows the environment file (`rng_seed` to `uint32`, at least one capsule). Under spec §2 a narrowing is breaking, so it would raise the major version (1.0.0). No existing file is affected.
+- Options: (a) 0.3.0 and a note in spec §2 that 0.x interfaces are drafts; (b) 1.0.0 now; (c) 0.3.0 as an exception recorded only in the changelog.
+- Recommendation: (a). 1.0.0 is planned for the validated release (T12).
+- Temporary choice: 0.3.0, with the breaking nature stated in the changelog and ADR-0006.
 - Answer:
 
