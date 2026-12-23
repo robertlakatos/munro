@@ -1,0 +1,31 @@
+[project]
+name = "cosmic-core"
+version = "0.3.0"
+description = "Munro core: channel map, frames, units, random streams and environment configuration (interface 0.3.0)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "jsonschema>=4.26",
+    "numpy>=2.5",
+    "pyyaml>=6.0.3",
+]
+
+[project.scripts]
+cosmic-config = "cosmic_core.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+# Nightly mutation testing (CLAUDE.md section 7, threshold 80 %); run from this directory:
+# mutmut finds the source in src/. The plan validator follows in cosmic_planner (T08).
+[tool.mutmut]
+source_paths = [
+    "src/cosmic_core/channels.py",
+    "src/cosmic_core/capsule_ids.py",
+    "src/cosmic_core/rng.py",
+    "src/cosmic_core/config.py",
+]
+also_copy = ["src/cosmic_core", "tests"]
+pytest_add_cli_args_test_selection = ["tests/"]
