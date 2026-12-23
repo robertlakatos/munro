@@ -4,3 +4,7 @@ import MunroFormal.Schedule
 import MunroFormal.Seed
 import MunroFormal.Config
 import MunroFormal.Json
+import MunroFormal.Phys.Quadrature
+import MunroFormal.Phys.Muon
+import MunroFormal.Phys.Neutron
+import MunroFormal.Phys.Vectors

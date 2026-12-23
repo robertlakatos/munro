@@ -1,0 +1,138 @@
+{
+  "generator": "lake exe gen_vectors",
+  "source": "formal/MunroFormal/Phys/Neutron.lean",
+  "description": "Forward correction factors applied to the expected neutron count rate (Zreda et al. 2012, Eqs. 5-7); reference conditions give 1; proven in formal/Physics/Neutron.lean",
+  "provenance": "own_model",
+  "match_rule": "|actual - expected| <= max(tolerance.absolute, tolerance.relative * |expected|)",
+  "constants": {
+    "attenuation_length_g_cm2": 135.0,
+    "standard_gravity_m_s2": 9.8066499999999994230392985627986490726470947265625,
+    "attenuation_length_pa": 13238.977499999999054125510156154632568359375
+  },
+  "groups": [
+    {
+      "name": "pressure",
+      "formula": "exp((P0 - P)/L), L in Pa = L_g_cm2 * 10 * g_n",
+      "tolerance": {
+        "relative": 0.00000000000099999999999999997988664762925561536725284350612952266601496376097202301025390625,
+        "absolute": 0.0
+      },
+      "cases": [
+        {
+          "reference_pressure_pa": 101325.0,
+          "attenuation_length_pa": 13238.977499999999054125510156154632568359375,
+          "pressure_pa": 50000.0,
+          "factor": 48.2699866292645793919291463680565357208251953125
+        },
+        {
+          "reference_pressure_pa": 101325.0,
+          "attenuation_length_pa": 13238.977499999999054125510156154632568359375,
+          "pressure_pa": 80000.0,
+          "factor": 5.0066846214355056332578897126950323581695556640625
+        },
+        {
+          "reference_pressure_pa": 101325.0,
+          "attenuation_length_pa": 13238.977499999999054125510156154632568359375,
+          "pressure_pa": 101325.0,
+          "factor": 1.0
+        },
+        {
+          "reference_pressure_pa": 101325.0,
+          "attenuation_length_pa": 13238.977499999999054125510156154632568359375,
+          "pressure_pa": 110000.0,
+          "factor": 0.51930594244916383761534461882547475397586822509765625
+        }
+      ]
+    },
+    {
+      "name": "vapour",
+      "formula": "1 / (1 + alpha (rho_v - rho_ref))",
+      "tolerance": {
+        "relative": 0.00000000000099999999999999997988664762925561536725284350612952266601496376097202301025390625,
+        "absolute": 0.0
+      },
+      "cases": [
+        {
+          "coefficient_m3_g": 0.00540000000000000028588242884097780915908515453338623046875,
+          "reference_humidity_g_m3": 0.0,
+          "absolute_humidity_g_m3": 0.0,
+          "factor": 1.0
+        },
+        {
+          "coefficient_m3_g": 0.00540000000000000028588242884097780915908515453338623046875,
+          "reference_humidity_g_m3": 0.0,
+          "absolute_humidity_g_m3": 8.0,
+          "factor": 0.958588957055214851976643330999650061130523681640625
+        },
+        {
+          "coefficient_m3_g": 0.00540000000000000028588242884097780915908515453338623046875,
+          "reference_humidity_g_m3": 0.0,
+          "absolute_humidity_g_m3": 25.0,
+          "factor": 0.8810572687224669241601304747746326029300689697265625
+        },
+        {
+          "coefficient_m3_g": 0.00540000000000000028588242884097780915908515453338623046875,
+          "reference_humidity_g_m3": 0.0,
+          "absolute_humidity_g_m3": 50.0,
+          "factor": 0.787401574803149539860669392510317265987396240234375
+        }
+      ]
+    },
+    {
+      "name": "intensity",
+      "formula": "I / I0 with I0 = 1 (cosmic_ray.intensity_scale)",
+      "tolerance": {
+        "relative": 0.00000000000099999999999999997988664762925561536725284350612952266601496376097202301025390625,
+        "absolute": 0.0
+      },
+      "cases": [
+        {
+          "intensity_scale": 0.5,
+          "factor": 0.5
+        },
+        {
+          "intensity_scale": 1.0,
+          "factor": 1.0
+        },
+        {
+          "intensity_scale": 1.5,
+          "factor": 1.5
+        }
+      ]
+    },
+    {
+      "name": "combined",
+      "formula": "product of pressure, vapour and intensity factors, P0 = 101325 Pa, rho_ref = 0",
+      "tolerance": {
+        "relative": 0.00000000000099999999999999997988664762925561536725284350612952266601496376097202301025390625,
+        "absolute": 0.0
+      },
+      "cases": [
+        {
+          "pressure_pa": 101325.0,
+          "absolute_humidity_g_m3": 0.0,
+          "intensity_scale": 1.0,
+          "factor": 1.0
+        },
+        {
+          "pressure_pa": 50000.0,
+          "absolute_humidity_g_m3": 50.0,
+          "intensity_scale": 0.5,
+          "factor": 19.003931743804951537413217010907828807830810546875
+        },
+        {
+          "pressure_pa": 110000.0,
+          "absolute_humidity_g_m3": 0.0,
+          "intensity_scale": 1.5,
+          "factor": 0.7789589136737458119341681594960391521453857421875
+        },
+        {
+          "pressure_pa": 95000.0,
+          "absolute_humidity_g_m3": 8.0,
+          "intensity_scale": 0.9499999999999999555910790149937383830547332763671875,
+          "factor": 1.4683946406366892301065263382042758166790008544921875
+        }
+      ]
+    }
+  ]
+}
