@@ -50,6 +50,7 @@ Add one entry per question. The user answers here or in the linked issue.
 ## Q07 – Python version for the shared core (T01/T03, 2026-12-23)
 - Question: spec §2 says the library runs on "the interpreter bundled with Isaac Sim"; CLAUDE.md §6 says Python 3.12 (system Python of Jazzy). If the Isaac Sim 6.2 interpreter differs, which is the floor?
 - Recommendation: support both; set `requires-python` to the lower of the two once the Isaac Sim 6.2 version is checked in its documentation (T03/T11).
+- Finding (T03, 2026-12-23): the Isaac Sim 6.2 documentation states "Isaac Sim requires Python 3.12" (https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_python.html), the same as ROS 2 Jazzy. T03 therefore sets `requires-python = ">=3.12"` and the ruff target to py312; T11 re-checks this against the installed Isaac Sim.
 - Answer:
 
 ## Q08 – Deck height of the pod (T01, 2026-12-23)
@@ -78,3 +79,24 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). 1.0.0 is planned for the validated release (T12).
 - Temporary choice: 0.3.0, with the breaking nature stated in the changelog and ADR-0006.
 - Answer: (a) (user, 2026-12-23): 0.3.0; spec §2 states that 0.x interfaces are drafts.
+
+## Q12 – YAML version of the environment file (T03, 2026-12-23)
+- Question: spec §7 says the environment file is YAML but names no version. YAML 1.1 (PyYAML's default) and YAML 1.2 read some plain scalars differently: `1e-05` is a string in 1.1 and a float in 1.2; `yes`/`no`/`on`/`off` are booleans in 1.1 and strings in 1.2; `1:30` is the base-60 integer 90 in 1.1; `017` is octal in 1.1 and decimal in 1.2. A C++ reader (yaml-cpp) follows 1.2. Which rules apply?
+- Options: (a) YAML 1.2 core schema; (b) YAML 1.1 as PyYAML reads it; (c) only values on which both agree, everything else is an error.
+- Recommendation: (a), stated in spec §7 at the next interface change. Every file that is valid today reads the same; only files that rely on a 1.1 quirk change.
+- Temporary choice in code (marked `# QUESTION(Q12)` in `cosmic_core/config.py`): (a); the loader also rejects duplicate keys.
+- Answer:
+
+## Q13 – Pressure as a time series file (T03, 2026-12-23)
+- Question: the spec §7 example says `atmosphere.pressure_pa` "may be a time series file instead", but no file format, interpolation or time base is specified.
+- Options: (a) only a number in interface 0.3; the time series format is specified with the emulator task that needs it (T06/T07) together with a minor version bump; (b) accept a string path now and leave its format open.
+- Recommendation: (a). Accepting an unspecified file would make the interface depend on a format nobody has defined.
+- Temporary choice in code (marked `QUESTION(Q13)` in the JSON Schema `$comment` and in `cosmic_core/config.py`): (a), the schema accepts only a number.
+- Answer:
+
+## Q14 – Which task reproduces the planner vectors? (T03, 2026-12-23)
+- Question: the T03 acceptance criterion says "All Lean vectors reproduced exactly", but `capsules_needed.json`, `plans.json` and `check_plan.json` test the capsule count, schedule and plan validator, which belong to `cosmic_planner` (T08), not to `cosmic_core`.
+- Options: (a) T03 reproduces the core vectors (`channel_map`, `seed_streams`, `config_rules`); T08 reproduces the planner vectors; a T03 test lists the owner of every vector file so none is forgotten; (b) put the plan validator into `cosmic_core` now.
+- Recommendation: (a): it keeps the package boundaries of CLAUDE.md §4.
+- Temporary choice: (a); `python/cosmic_core/tests/test_vectors.py::VECTOR_OWNERS` fails when a vector file has no owner.
+- Answer:
