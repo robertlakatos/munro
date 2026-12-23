@@ -33,21 +33,35 @@ Add one entry per question. The user answers here or in the linked issue.
 - Question: ADR-0003 says an empty `capsule_id` gives the 0.1.0 names, but the pattern `^c[0-9]{2}$` does not allow an empty string.
 - Options: (a) pattern `^(c[0-9]{2})?$`; (b) drop the empty case and always use a prefix.
 - Recommendation: (a), keeps backward compatibility explicit; fix in T01.
-- Answer:
+- Answer: (a), pattern `^(c[0-9]{2})?$`; the empty id only for a single pod (user, 2026-12-23; applied in T01).
 
 ## Q05 – Parent frame of the pods: `map` or `world` (T01, 2026-12-23)
 - Question: spec §3 parents `capsule_footprint` to `world`; ADR-0003 has the carrier publish `map → <capsule_id>/capsule_footprint`.
 - Options: (a) `map` (REP 105 name, matches what a carrier's localisation publishes); (b) `world`; (c) `world → map` static identity, pods under `map`.
 - Recommendation: (a) or (c); decide in T01.
-- Answer:
+- Answer: (a) `map` (user, 2026-12-23; applied in T01: spec §3, ADR-0003, CLAUDE.md §5).
 
 ## Q06 – Frame list and versioning of interface 0.2.0 (T01, 2026-12-23)
 - Question: ADR-0003 prefixes only five frames (no `vehicle_mount`, `top_sensor_mount`, `front_sensor_mount`), while ADR-0004 removes the vehicle bay; it also calls the namespace move and the new `DetectorHousekeeping.capsule_id` field "additive", although under spec §2 changed topic names and a changed message definition would count as breaking. Spec §2 also requires "all topics under `/cosmic`".
 - Options: (a) prefix every capsule frame, drop `vehicle_mount` from the pod, keep 0.2.0 as a minor bump because the empty-id default reproduces 0.1.0; (b) treat it as breaking and go to 1.0.0.
 - Recommendation: (a), with the spec §2 namespace rule rewritten as `/<capsule_id>/cosmic`; decide in T01.
-- Answer:
+- Answer: (a): every pod frame prefixed, `vehicle_mount` and the sensor mounts dropped, 0.2.0 stays a minor version, spec §2 namespace rule rewritten (user, 2026-12-23; applied in T01).
 
 ## Q07 – Python version for the shared core (T01/T03, 2026-12-23)
 - Question: spec §2 says the library runs on "the interpreter bundled with Isaac Sim"; CLAUDE.md §6 says Python 3.12 (system Python of Jazzy). If the Isaac Sim 6.2 interpreter differs, which is the floor?
 - Recommendation: support both; set `requires-python` to the lower of the two once the Isaac Sim 6.2 version is checked in its documentation (T03/T11).
 - Answer:
+
+## Q08 – Deck height of the pod (T01, 2026-12-23)
+- Question: ADR-0004 replaces the vehicle bay with a 0.06 m base skirt but does not give the deck height above the foot.
+- Options: (a) deck underside at 0.06 m (skirt replaces the bay; pod 0.825 m tall; neutron module 0.126 m above ground; neutron height range widened to 0.1–1.5 m); (b) deck stays at 0.215 m (all frame offsets unchanged); (c) ask the robot team first.
+- Recommendation: (a).
+- Answer: (a) (user, 2026-12-23; applied in T01: spec §3/§4, ADR-0004 amendments).
+
+## Q09 – How are pods identified in a USD stage? (T04/T11, 2026-12-23)
+- Question: the Isaac Sim extension (T11) reads pods "directly from the open stage", and the emulator must include each pod's own geometry (shell, dome) at its pose. Spec 0.2 does not say how a pod prim and its `capsule_id` are recognised in a stage.
+- Options: (a) a token attribute `cosmic:capsuleId` on the pod root prim (additive schema change, minor version); (b) a naming convention for the prim path (e.g. `/World/pods/c01`); (c) only the emulator configuration lists pods, the stage is not inspected.
+- Recommendation: (a), decided with an ADR in T04 before the extension needs it.
+- Temporary choice: spec 0.2 is silent; listed as an open item in the spec appendix.
+- Answer:
+

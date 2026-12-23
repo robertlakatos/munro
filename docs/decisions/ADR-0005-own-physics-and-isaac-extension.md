@@ -1,6 +1,6 @@
 # ADR-0005: Own physics models instead of Geant4; Isaac Sim extension
 
-- Status: Proposed (to be accepted with the T01 pull request)
+- Status: Accepted (2026-12-23, with the T01 pull request)
 - Extends: ADR-0001, ADR-0002
 
 ## Context
