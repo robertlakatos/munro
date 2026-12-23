@@ -1,5 +1,6 @@
 # Simulation-only ground truth for one generated muon. Never used by onboard software.
-# Published on /cosmic/sim/truth/muon; vectors and points are in the world frame (ENU).
+# Published on /<capsule_id>/cosmic/sim/truth/muon; header.frame_id is "map";
+# vectors and points are in the map frame (ENU).
 
 std_msgs/Header header
 uint64 event_id                    # matches MuonEvent.event_id when the muon was detected

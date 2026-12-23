@@ -1,5 +1,5 @@
 # One pulse from a neutron sensor layer. Neutron/gamma separation is done downstream using psd_value.
-# header.frame_id is "neutron_detector_link".
+# header.frame_id is "<capsule_id>/neutron_detector_link" ("neutron_detector_link" for an empty capsule_id).
 
 uint8 CHANNEL_LOWER = 0
 uint8 CHANNEL_UPPER = 1
