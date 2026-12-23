@@ -1,0 +1,70 @@
+# uv workspace of the pure Python packages (CLAUDE.md section 4). This root is virtual: it holds the
+# shared tool configuration and the development dependencies, and has no package of its own.
+
+[tool.uv.workspace]
+members = ["cosmic_core"]
+
+[tool.uv.sources]
+cosmic-core = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "cosmic-core",
+    "hypothesis>=6.177",
+    "mutmut>=3.10",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "ruff>=0.17.8",
+    "types-jsonschema>=4.26.0.20261223",
+    "types-PyYAML>=6.0.12.20261223",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# --- ruff ------------------------------------------------------------------
+[tool.ruff]
+line-length = 120
+# Python 3.12 is both the ROS 2 Jazzy system Python and the Isaac Sim 6.2 interpreter (QUESTIONS.md Q07).
+target-version = "py312"
+src = ["cosmic_core/src", "cosmic_core/tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "D", "PT", "PL", "TRY", "PERF", "S"]
+ignore = [
+    "D203",    # one blank line before class: conflicts with D211
+    "D213",    # multi-line summary on second line: conflicts with D212
+    "PLR0913", # many arguments: dataclass-style constructors
+    "TRY003",  # long messages in exceptions: readable errors are a requirement
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/tests/*" = ["S101", "PLR2004", "D100", "D103", "D104"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+# --- mypy ------------------------------------------------------------------
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["conftest.py", "cosmic_core/src", "cosmic_core/tests"]
+warn_unreachable = true
+
+# --- pytest ----------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["cosmic_core/tests"]
+addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+
+# --- coverage --------------------------------------------------------------
+[tool.coverage.run]
+branch = true
+source_pkgs = ["cosmic_core"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]

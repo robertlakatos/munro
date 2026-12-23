@@ -1,0 +1,38 @@
+# expect: schema
+# cosmic_environment.yaml - interface version 0.3.0
+interface_version: "0.3.0"
+
+site:
+  latitude_deg: 47.5
+  longitude_deg: 19.0
+  altitude_m: 150.0
+  reference_pressure_pa: 101325.0
+
+atmosphere:
+  pressure_pa: 101325.0          # current value; may be a time series file instead
+  temperature_c: true
+  absolute_humidity_g_m3: 8.0
+
+capsules:                        # pods served by this emulator instance (new in 0.2.0)
+  - capsule_id: "c01"
+  - capsule_id: "c02"
+
+cosmic_ray:
+  intensity_scale: 1.0           # 1.0 = quiet sun; < 1.0 simulates e.g. a Forbush decrease
+  muon_generator: "ecomug_sea_level"   # model name; the allowed names are defined in docs/physics_models.md (T05)
+  muon_theta_max_deg: 80.0
+  muon_energy_min_gev: 0.1
+  muon_energy_max_gev: 1000.0
+
+neutron:
+  kernel_table: "tables/neutron_kernel_v0.h5"   # own model (T05); indexed by detector height above ground, 0.1-1.5 m
+  n0_counts_per_hour: 1000.0     # dry-soil reference rate of this detector; placeholder, needs_measurement
+
+muon_detector:
+  response_table: "tables/muon_response_v0.h5"
+  energy_threshold_table: "tables/muon_emin_v0.h5"
+
+simulation:
+  time_acceleration: 100.0
+  rng_seed: 20261123             # uint32 (ADR-0006)
+  deterministic: true

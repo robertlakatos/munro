@@ -1,0 +1,64 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Mutation testing of the discrete core (CLAUDE.md section 7: score >= 80 %).
+  # cosmic_planner (plan validator) joins the matrix in T08.
+  mutation:
+    name: mutation (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [cosmic_core]
+    defaults:
+      run:
+        working-directory: python/${{ matrix.package }}
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+
+      - name: Install the locked workspace
+        working-directory: python # in a member directory uv would sync that member only, without the dev tools
+        run: uv sync --locked
+
+      - name: Run mutmut
+        run: uv run --no-sync mutmut run
+
+      - name: Export statistics
+        run: uv run --no-sync mutmut export-cicd-stats
+
+      - name: List surviving mutants
+        if: always()
+        run: uv run --no-sync mutmut results
+
+      - name: Mutation score gate (>= 80 %)
+        run: python3 "$GITHUB_WORKSPACE/tools/mutation_score.py" --threshold 80 mutants/mutmut-cicd-stats.json
+
+      - name: Upload mutmut results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutmut-${{ matrix.package }}
+          path: python/${{ matrix.package }}/mutants/mutmut-cicd-stats.json
+          if-no-files-found: ignore

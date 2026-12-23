@@ -34,6 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SPEC = REPO_ROOT / "docs/spec.md"
 DECISIONS = REPO_ROOT / "docs/decisions"
 MSG_PACKAGE = REPO_ROOT / "ros2/cosmic_sensor_msgs"
+CORE_PACKAGE = REPO_ROOT / "python/cosmic_core/src/cosmic_core"
 
 ROOT_FRAME = "map"
 PREFIX_PLACEHOLDER = "<p>"
@@ -217,6 +218,12 @@ def check_versions() -> list[str]:
         "package.xml version": re.findall(rf"<version>{SEMVER}</version>", read(MSG_PACKAGE / "package.xml")),
         "package.xml description": re.findall(rf"cosmic_interface {SEMVER}", read(MSG_PACKAGE / "package.xml")),
         "package README": re.findall(rf"`cosmic_interface {SEMVER}`", read(MSG_PACKAGE / "README.md")),
+        "cosmic_core INTERFACE_VERSION": re.findall(
+            rf'^INTERFACE_VERSION: Final = "{SEMVER}"$', read(CORE_PACKAGE / "__init__.py"), re.MULTILINE
+        ),
+        "cosmic_core schema versions": re.findall(
+            rf'"enum": \[[^\]]*"{SEMVER}"\]', read(CORE_PACKAGE / "schemas/cosmic_environment.schema.json")
+        ),
     }
     errors = [
         f"{name}: expected exactly one version, found {found}" for name, found in sources.items() if len(found) != 1

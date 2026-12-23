@@ -14,6 +14,8 @@ Simulation and onboard software for a robot system that uses natural cosmic rays
 | Task cards and progress | [docs/tasks](docs/tasks), [docs/STATUS.md](docs/STATUS.md) |
 | Open questions | [QUESTIONS.md](QUESTIONS.md) |
 | ROS 2 messages | [ros2/cosmic_sensor_msgs](ros2/cosmic_sensor_msgs) |
+| Lean model and test vectors | [formal](formal), [tests/vectors](tests/vectors) |
+| Python core (channel map, frames, seeds, environment file) | [python/cosmic_core](python/cosmic_core) |
 | 3D assets (USD, GLB, STL) | [assets/cosmic_v0](assets/cosmic_v0) |
 
 ## Working on a task
@@ -23,7 +25,10 @@ Each task card in `docs/tasks/` is a GitHub issue on the project board (mileston
 Repository checks that CI runs on every pull request:
 
 ```bash
-python3 tools/check_repo.py all   # Lean sorry/admit/axiom, Markdown links, layout
+python3 tools/check_repo.py all             # Lean sorry/admit/axiom, Markdown links, layout
+python3 tools/check_spec_consistency.py     # spec, ADRs, messages and Python core agree
+(cd formal && lake build && lake exe gen_vectors)   # proofs, axiom audit, test vectors
+(cd python && uv sync --locked && uv run ruff check . && uv run mypy && uv run pytest --cov)
 ```
 
 ## Licence

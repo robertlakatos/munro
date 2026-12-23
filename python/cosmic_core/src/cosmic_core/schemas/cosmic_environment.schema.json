@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/robertlakatos/munro/python/cosmic_core/schemas/cosmic_environment.schema.json",
+  "title": "cosmic_environment.yaml (interface 0.3.0, spec section 7)",
+  "description": "Structure and types only. Value ranges are checked by the range rules of spec section 7 (cosmic_core.config, port of formal/MunroFormal/Config.lean), which report rule ids.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["interface_version", "site", "atmosphere", "cosmic_ray", "neutron", "muon_detector", "simulation"],
+  "properties": {
+    "interface_version": {"enum": ["0.1.0", "0.2.0", "0.3.0"]},
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latitude_deg", "longitude_deg", "altitude_m", "reference_pressure_pa"],
+      "properties": {
+        "latitude_deg": {"type": "number"},
+        "longitude_deg": {"type": "number"},
+        "altitude_m": {"type": "number"},
+        "reference_pressure_pa": {"type": "number"}
+      }
+    },
+    "atmosphere": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pressure_pa", "temperature_c", "absolute_humidity_g_m3"],
+      "properties": {
+        "pressure_pa": {
+          "type": "number",
+          "$comment": "QUESTION(Q13): a number only; a time series file format is not specified yet"
+        },
+        "temperature_c": {"type": "number"},
+        "absolute_humidity_g_m3": {"type": "number"}
+      }
+    },
+    "capsules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capsule_id"],
+        "properties": {"capsule_id": {"type": "string"}}
+      }
+    },
+    "cosmic_ray": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intensity_scale", "muon_generator", "muon_theta_max_deg", "muon_energy_min_gev", "muon_energy_max_gev"],
+      "properties": {
+        "intensity_scale": {"type": "number"},
+        "muon_generator": {"type": "string"},
+        "muon_theta_max_deg": {"type": "number"},
+        "muon_energy_min_gev": {"type": "number"},
+        "muon_energy_max_gev": {"type": "number"}
+      }
+    },
+    "neutron": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kernel_table", "n0_counts_per_hour"],
+      "properties": {
+        "kernel_table": {"type": "string"},
+        "n0_counts_per_hour": {"type": "number"}
+      }
+    },
+    "muon_detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["response_table", "energy_threshold_table"],
+      "properties": {
+        "response_table": {"type": "string"},
+        "energy_threshold_table": {"type": "string"}
+      }
+    },
+    "simulation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time_acceleration", "rng_seed", "deterministic"],
+      "properties": {
+        "time_acceleration": {"type": "number"},
+        "rng_seed": {"type": "integer"},
+        "deterministic": {"type": "boolean"}
+      }
+    }
+  }
+}
