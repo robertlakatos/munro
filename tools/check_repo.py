@@ -40,6 +40,7 @@ REQUIRED_PATHS: tuple[str, ...] = (
     ".github/pull_request_template.md",
     ".github/ISSUE_TEMPLATE/task.md",
     ".github/workflows/ci.yml",
+    ".github/workflows/nightly.yml",
     "docs/spec.md",
     "docs/STATUS.md",
     "docs/decisions",
@@ -50,10 +51,14 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "ros2/cosmic_sensor_msgs/msg",
     "tools/check_repo.py",
     "tools/check_spec_consistency.py",
+    "tools/mutation_score.py",
     "formal/lakefile.toml",
     "formal/lean-toolchain",
     "formal/README.md",
     "tests/vectors",
+    "python/pyproject.toml",
+    "python/uv.lock",
+    "python/cosmic_core/pyproject.toml",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus

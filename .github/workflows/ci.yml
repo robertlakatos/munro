@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Repository hygiene (T00). Later tasks add jobs (python-quality, lean, ros2, ...).
+  # Repository hygiene (T00).
   repo-checks:
     name: repo-checks
     runs-on: ubuntu-24.04
@@ -37,6 +37,45 @@ jobs:
 
       - name: Interface consistency (spec, ADRs, messages)
         run: python3 tools/check_spec_consistency.py
+
+  # Pure Python packages in the uv workspace python/ (T03; CLAUDE.md section 7).
+  python-quality:
+    name: python-quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: python
+    env:
+      UV_PYTHON_DOWNLOADS: never # use the Python 3.12 of ROS 2 Jazzy, set up below
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+
+      - name: Install the locked workspace
+        run: uv sync --locked
+
+      - name: ruff check
+        run: uv run ruff check . ../tools/mutation_score.py
+
+      - name: ruff format --check
+        run: uv run ruff format --check . ../tools/mutation_score.py
+
+      - name: mypy --strict
+        run: uv run mypy
+
+      - name: pytest with branch coverage (>= 90 %)
+        run: uv run pytest --cov --cov-branch --cov-report=term-missing
 
   # Lean proofs, axiom audit and test vectors (CLAUDE.md section 7, ADR-0002).
   lean:
