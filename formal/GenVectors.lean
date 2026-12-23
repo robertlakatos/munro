@@ -133,7 +133,7 @@ def seedStreams : IO J := do
   for key in invalidKeys do expect (!decide key.InRange) s!"key out of range {key.seed}"
   let validIds := ["", "c00", "c01", "c02", "c09", "c10", "c42", "c99"]
   let invalidIds := ["c", "c1", "c001", "c100", "C01", "c0a", "ca0", "x01", " c01", "c01 ", "c-1", "c+1", "01",
-    "c\u0661\u0662", "c\uff10\uff11"]
+    "c\u0661\u0662", "c\uff10\uff11", "c01\n", "\nc01", "c01\x00"]
   let mut ids : List J := []
   for id in validIds do
     match Seed.capsuleIndex id with
