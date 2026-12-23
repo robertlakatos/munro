@@ -38,6 +38,48 @@ jobs:
       - name: Interface consistency (spec, ADRs, messages)
         run: python3 tools/check_spec_consistency.py
 
+  # Lean proofs, axiom audit and test vectors (CLAUDE.md section 7, ADR-0002).
+  lean:
+    name: lean
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: formal
+    env:
+      ELAN_VERSION: v4.5.0
+      ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Lean toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.elan
+          key: elan-${{ env.ELAN_VERSION }}-${{ hashFiles('formal/lean-toolchain') }}
+
+      - name: Install elan (checksum-verified)
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL -o /tmp/elan.tar.gz \
+              "https://github.com/leanprover/elan/releases/download/${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz"
+            echo "${ELAN_SHA256}  /tmp/elan.tar.gz" | sha256sum -c -
+            tar -xzf /tmp/elan.tar.gz -C /tmp
+            /tmp/elan-init -y --default-toolchain none --no-modify-path
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build proofs, axiom audit and generator
+        run: lake build
+
+      - name: Regenerate test vectors
+        run: lake exe gen_vectors
+
+      - name: Test vectors are up to date
+        run: |
+          git diff --exit-code -- ../tests/vectors
+          test -z "$(git status --porcelain -- ../tests/vectors)"
+
   # ROS 2 packages build and test in the ros:jazzy container (CLAUDE.md section 7).
   # T07 extends this job with the emulator node and launch tests.
   ros2:
@@ -69,5 +111,5 @@ jobs:
             ros2 interface show "cosmic_sensor_msgs/msg/$m" > /dev/null
           done
           shown=$(ros2 interface show cosmic_sensor_msgs/msg/DetectorHousekeeping)
-          grep -qx 'string INTERFACE_VERSION = "0.2.0"' <<< "$shown"
+          grep -qx 'string INTERFACE_VERSION = "0.3.0"' <<< "$shown"
           grep -qE '^string capsule_id\b' <<< "$shown"

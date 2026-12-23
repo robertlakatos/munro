@@ -1,0 +1,17 @@
+name = "munro_formal"
+version = "0.1.0"
+defaultTargets = ["MunroFormal", "Audit", "gen_vectors"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[lean_lib]]
+name = "MunroFormal"
+
+[[lean_lib]]
+name = "Audit"
+
+[[lean_exe]]
+name = "gen_vectors"
+root = "GenVectors"

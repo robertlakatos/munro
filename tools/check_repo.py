@@ -50,6 +50,10 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "ros2/cosmic_sensor_msgs/msg",
     "tools/check_repo.py",
     "tools/check_spec_consistency.py",
+    "formal/lakefile.toml",
+    "formal/lean-toolchain",
+    "formal/README.md",
+    "tests/vectors",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus

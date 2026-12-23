@@ -2,11 +2,11 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>cosmic_sensor_msgs</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <description>
     Message definitions for the cosmic sensor detector (muon tracker and neutron module).
     The same messages are published by the emulator in simulation and by the real detector.
-    Interface version cosmic_interface 0.2.0.
+    Interface version cosmic_interface 0.3.0.
   </description>
   <maintainer email="maintainer@example.com">TBD</maintainer>
   <license>TBD</license>
