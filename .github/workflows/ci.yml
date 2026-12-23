@@ -37,3 +37,37 @@ jobs:
 
       - name: Interface consistency (spec, ADRs, messages)
         run: python3 tools/check_spec_consistency.py
+
+  # ROS 2 packages build and test in the ros:jazzy container (CLAUDE.md section 7).
+  # T07 extends this job with the emulator node and launch tests.
+  ros2:
+    name: ros2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --base-paths ros2 --event-handlers console_direct+
+
+      - name: Test
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon test --base-paths ros2 --event-handlers console_direct+
+          colcon test-result --verbose
+
+      - name: Message definitions as installed
+        run: |
+          source install/setup.bash
+          for m in MuonHit MuonEvent NeutronPulse DetectorHousekeeping MuonTruth NeutronTruth; do
+            ros2 interface show "cosmic_sensor_msgs/msg/$m" > /dev/null
+          done
+          shown=$(ros2 interface show cosmic_sensor_msgs/msg/DetectorHousekeeping)
+          grep -qx 'string INTERFACE_VERSION = "0.2.0"' <<< "$shown"
+          grep -qE '^string capsule_id\b' <<< "$shown"
