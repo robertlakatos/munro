@@ -34,3 +34,6 @@ jobs:
 
       - name: Repository layout
         run: python3 tools/check_repo.py layout
+
+      - name: Interface consistency (spec, ADRs, messages)
+        run: python3 tools/check_spec_consistency.py
