@@ -10,7 +10,7 @@ All quantities are natural numbers; times are integer seconds.
 * `roundsNeeded n k = ⌈n / k⌉`: rounds of a plan that places `k` capsules per round.
 
 The task card also names `positionsNeeded`; the number of positions `n` is an input here, because
-it comes from the geometric coverage planner (T08). -- QUESTION(Q10)
+it comes from the geometric coverage planner (T08); QUESTIONS.md Q10.
 -/
 
 namespace Munro.CapsuleCount

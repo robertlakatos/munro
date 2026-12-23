@@ -64,7 +64,7 @@ PROPOSAL and OpenMC may be used offline for cross-checks only (T10); product cod
 - Physical quantities carry their unit as a name suffix, for example `_m`, `_s`, `_ns`, `_ps`, `_rad`, `_deg`, `_pa`, `_kg_m3`, `_kg_m2`, `_g_m3`, `_gev`, `_pe`, `_c`, `_v`, `_hz`. No unnamed numeric constants.
 - The specification is bilingual; code and code documentation are English only.
 
-**Versioning rule:** the interface (messages, topic and frame names, USD schema, configuration format) uses semantic versioning. A breaking change raises the major version and needs approval from all teams; additions raise the minor version. A change is additive when every 0.x.0 consumer keeps working with the defaults of the new version; for 0.2.0 this holds because an empty `capsule_id` reproduces the 0.1.0 names exactly (section 3). A field added to a message changes its type hash, so recordings must be read with the message package version they were recorded with.
+**Versioning rule:** the interface (messages, topic and frame names, USD schema, configuration format) uses semantic versioning. A breaking change raises the major version and needs approval from all teams; additions raise the minor version. A change is additive when every 0.x.0 consumer keeps working with the defaults of the new version; for 0.2.0 this holds because an empty `capsule_id` reproduces the 0.1.0 names exactly (section 3). A field added to a message changes its type hash, so recordings must be read with the message package version they were recorded with. Until the 1.0.0 release (T12) the interface is a draft: a change that narrows what is accepted may be released as a minor version when no existing file or recording is affected; the changelog marks it as breaking, and the user approves it.
 
 ## 3. Units, coordinate frames, time and random seeds
 
@@ -431,7 +431,7 @@ The pod USD references the detector head USD; together they carry the frames of 
 
 ### 0.3 (interface 0.3.0) – 2026-12-23
 
-Decision: ADR-0006 (QUESTIONS.md Q03). Under the versioning rule of section 2 this narrows the accepted environment files, which is a breaking change for files with `rng_seed ≥ 2^32` or an empty `capsules` list; no such file exists, and the version stays 0.x until the user decides otherwise (QUESTIONS.md Q11).
+Decision: ADR-0006 (QUESTIONS.md Q03). Under the versioning rule of section 2 this narrows the accepted environment files, which is a breaking change for files with `rng_seed ≥ 2^32` or an empty `capsules` list; no such file exists, so it is released as 0.3.0 under the draft rule of section 2 (QUESTIONS.md Q11).
 
 - `simulation.rng_seed` is a `uint32` (0 to 4 294 967 295) instead of a `uint64`, so the seed derivation is provably collision-free.
 - Seed derivation specified in section 3: stream key (`rng_seed`, component index, capsule index), 64-bit packing, SplitMix64 stream seed.

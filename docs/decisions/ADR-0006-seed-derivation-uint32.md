@@ -17,4 +17,4 @@ Every random stream is derived from (`rng_seed`, component, capsule). The Lean m
 ## Consequences
 - Lean proves that the packing is injective on the declared ranges and that `mix64` has an inverse. Together these give the theorem that different stream keys never share a stream seed (`Munro.Seed.streamSeed_injective`). Within one valid configuration the capsules have distinct indices (`Munro.Config.capsuleIndices_nodup`).
 - 4 294 967 296 distinct seeds remain; the current example seed 20261123 is unchanged.
-- Environment files with `rng_seed ≥ 2^32` or `capsules: []` become invalid. Under spec §2 this is strictly a breaking change; no such file exists. The version is set to 0.3.0 pending the user's decision on the major version (QUESTIONS.md Q11).
+- Environment files with `rng_seed ≥ 2^32` or `capsules: []` become invalid. Under spec §2 this is strictly a breaking change; no such file exists. It is released as 0.3.0 under the draft rule for 0.x interfaces added to spec §2 (QUESTIONS.md Q11, user decision).
