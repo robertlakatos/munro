@@ -7,7 +7,7 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | --- | --- | --- | --- | --- |
 | T00 | Repository and GitHub setup | – | Done | [#13](https://github.com/robertlakatos/munro/pull/13) |
 | T01 | Specification 0.2: several capsules, pod concept, no Geant4 | [#1](https://github.com/robertlakatos/munro/issues/1) | In review | [#14](https://github.com/robertlakatos/munro/pull/14) |
-| T02 | Formal core in Lean 4 and test vectors | [#2](https://github.com/robertlakatos/munro/issues/2) | Todo | |
+| T02 | Formal core in Lean 4 and test vectors | [#2](https://github.com/robertlakatos/munro/issues/2) | In review | [#15](https://github.com/robertlakatos/munro/pull/15) |
 | T03 | Python core package and configuration | [#3](https://github.com/robertlakatos/munro/issues/3) | Todo | |
 | T04 | Pod asset, scene tools and test scenes | [#4](https://github.com/robertlakatos/munro/issues/4) | Todo | |
 | T05 | Physics models: specification, Lean proofs and test vectors | [#5](https://github.com/robertlakatos/munro/issues/5) | Todo | |
