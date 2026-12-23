@@ -55,6 +55,8 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "formal/lakefile.toml",
     "formal/lean-toolchain",
     "formal/README.md",
+    "formal/Physics.lean",
+    "docs/physics_models.md",
     "tests/vectors",
     "python/pyproject.toml",
     "python/uv.lock",
