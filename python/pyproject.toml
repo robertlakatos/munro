@@ -2,18 +2,20 @@
 # shared tool configuration and the development dependencies, and has no package of its own.
 
 [tool.uv.workspace]
-members = ["cosmic_core", "cosmic_scene", "cosmic_emulator"]
+members = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner"]
 
 [tool.uv.sources]
 cosmic-core = { workspace = true }
 cosmic-scene = { workspace = true }
 cosmic-emulator = { workspace = true }
+cosmic-planner = { workspace = true }
 
 [dependency-groups]
 dev = [
     "cosmic-core",
     "cosmic-scene",
     "cosmic-emulator",
+    "cosmic-planner",
     "hypothesis>=6.177",
     "mutmut>=3.10",
     "mypy>=2.5",
@@ -32,7 +34,7 @@ default-groups = ["dev"]
 line-length = 120
 # Python 3.12 is both the ROS 2 Jazzy system Python and the Isaac Sim 6.2 interpreter (QUESTIONS.md Q07).
 target-version = "py312"
-src = ["cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests", "cosmic_emulator/src", "cosmic_emulator/tests"]
+src = ["cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests", "cosmic_emulator/src", "cosmic_emulator/tests", "cosmic_planner/src", "cosmic_planner/tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "D", "PT", "PL", "TRY", "PERF", "S"]
@@ -47,6 +49,7 @@ ignore = [
 "*/tests/*" = ["S101", "PLR2004", "D100", "D103", "D104"]
 # Physics notation (θ, ρ, ϱ, α, −, ×) in docstrings and comments mirrors docs/physics_models.md.
 "cosmic_emulator/**" = ["RUF001", "RUF002", "RUF003"]
+"cosmic_planner/**" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -63,6 +66,8 @@ files = [
     "cosmic_scene/tests",
     "cosmic_emulator/src",
     "cosmic_emulator/tests",
+    "cosmic_planner/src",
+    "cosmic_planner/tests",
     "../tools/build_tables.py",
 ]
 warn_unreachable = true
@@ -73,6 +78,7 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/cosmic_core/src",
     "$MYPY_CONFIG_FILE_DIR/cosmic_scene/src",
     "$MYPY_CONFIG_FILE_DIR/cosmic_emulator/src",
+    "$MYPY_CONFIG_FILE_DIR/cosmic_planner/src",
     "$MYPY_CONFIG_FILE_DIR",
 ]
 # trimesh ships type information but leaves some functions unannotated.
@@ -85,14 +91,14 @@ ignore_missing_imports = true
 
 # --- pytest ----------------------------------------------------------------
 [tool.pytest.ini_options]
-testpaths = ["cosmic_core/tests", "cosmic_scene/tests", "cosmic_emulator/tests"]
+testpaths = ["cosmic_core/tests", "cosmic_scene/tests", "cosmic_emulator/tests", "cosmic_planner/tests"]
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
 xfail_strict = true
 
 # --- coverage --------------------------------------------------------------
 [tool.coverage.run]
 branch = true
-source_pkgs = ["cosmic_core", "cosmic_scene", "cosmic_emulator"]
+source_pkgs = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner"]
 
 [tool.coverage.report]
 fail_under = 90

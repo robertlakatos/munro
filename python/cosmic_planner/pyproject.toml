@@ -1,0 +1,26 @@
+[project]
+name = "cosmic-planner"
+version = "0.1.0"
+description = "Munro deployment planner: coverage, k-capsule schedule, carrier routes and the plan validator (T08)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "cosmic-core",
+    "cosmic-scene",
+    "numpy>=1.26",
+    "pyyaml>=6.0.3",
+]
+
+[project.scripts]
+cosmic-plan = "cosmic_planner.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+# Nightly mutation testing of the plan validator (CLAUDE.md section 7, threshold 80 %).
+[tool.mutmut]
+source_paths = ["src/cosmic_planner/validate.py"]
+also_copy = ["src/cosmic_planner", "tests"]
+pytest_add_cli_args_test_selection = ["tests/test_validate.py"]

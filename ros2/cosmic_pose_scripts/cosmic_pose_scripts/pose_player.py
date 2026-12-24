@@ -13,6 +13,8 @@ simulation time itself. Its phases are:
 2. **Running:** every ``clock_period_s / real_time_factor`` of wall time it advances simulation time by
    ``clock_period_s``. It publishes the dynamic pods on ``/tf`` with that stamp, then ``/clock``.
    Simulation times are multiples of the period, so they do not depend on timer jitter.
+   With ``plan`` instead of ``scenario`` the player animates a ``cosmic-plan`` campaign (T08): pods are
+   carried, placed, measure for ``plan_measure_s`` per round, and are collected at the end.
 3. **Lingering:** after ``duration_s`` (0: never) it stops the clock. It waits ``linger_s`` so that
    subscribers can catch up, then exits; launch files shut the run down when it does.
 """
@@ -34,12 +36,20 @@ from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from cosmic_core.frames import CAPSULE_FOOTPRINT, ROOT_FRAME, prefixed
 from cosmic_core.units import NS_PER_S, s_to_ns
 from cosmic_emulator.poses import Pose
-from cosmic_emulator.scenario import Scenario, ScenarioError, load_scenario
+from cosmic_emulator.scenario import Scenario, ScenarioError, load_scenario, scenario_from_document
 
 EXIT_ERROR: Final = 1
 CLOCK_DEPTH: Final = 10
 WAIT_LOG_PERIOD_S: Final = 5.0
 SPIN_TIMEOUT_S: Final = 0.1
+
+
+def plan_scenario(path: Path, *, measure_s: float, time_scale: float) -> Scenario:
+    """The campaign of a ``cosmic-plan`` file as a scenario (T08): carried, placed, measuring, collected."""
+    from cosmic_planner.campaign import scenario_document  # noqa: PLC0415 - only needed for plans
+    from cosmic_planner.plan_io import read_plan  # noqa: PLC0415
+
+    return scenario_from_document(scenario_document(read_plan(path), measure_s=measure_s, time_scale=time_scale))
 
 
 def _names(text: str) -> set[str]:
@@ -68,9 +78,16 @@ class PosePlayer(Node):
         """Declare the parameters, read the scenario and start the timer."""
         super().__init__("cosmic_pose_player")
         scenario_path = str(self.declare_parameter("scenario", "").value)
-        if not scenario_path:
-            raise ScenarioError("parameter 'scenario' (YAML file) is required")
-        self.scenario: Scenario = load_scenario(Path(scenario_path))
+        plan_path = str(self.declare_parameter("plan", "").value)
+        measure_s = float(self.declare_parameter("plan_measure_s", 20.0).value)
+        time_scale = float(self.declare_parameter("plan_time_scale", 0.05).value)
+        if plan_path:
+            self.scenario: Scenario = plan_scenario(Path(plan_path), measure_s=measure_s, time_scale=time_scale)
+            scenario_path = plan_path
+        elif scenario_path:
+            self.scenario = load_scenario(Path(scenario_path))
+        else:
+            raise ScenarioError("parameter 'scenario' (YAML file) or 'plan' (cosmic-plan output) is required")
         duration_s = float(self.declare_parameter("duration_s", -1.0).value)
         self.duration_ns = self.scenario.duration_ns if duration_s < 0.0 else (s_to_ns(duration_s) or None)
         real_time_factor = float(self.declare_parameter("real_time_factor", 1.0).value)
