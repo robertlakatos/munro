@@ -39,6 +39,7 @@ from cosmic_core.frames import CAPSULE_FOOTPRINT, MUON_DETECTOR_LINK, NEUTRON_DE
 from cosmic_core.rng import make_generator
 from cosmic_core.units import NS_PER_S
 from cosmic_emulator import detector, neutron_field, records, transport
+from cosmic_emulator.backends import Backend, ReferenceBackend
 from cosmic_emulator.geometry import RayScene, Solid, placed
 from cosmic_emulator.models import muon
 from cosmic_emulator.muon_source import MuonSource
@@ -58,8 +59,6 @@ TRUTH_ONLY_ID_BASE: Final = 1 << 63
 #: Rays start this far above the generation plane, so the own tracker surface (float32 vertices) is not hit.
 RAY_START_OFFSET_M: Final = 1.0e-6
 DOWNWARD: Final = np.array([0.0, 0.0, -1.0])
-PS_PER_S: Final = 1.0e12
-MM_PER_M: Final = 1000.0
 #: QUESTION(Q31): relative humidity is not computed without a cited saturation formula.
 RELATIVE_HUMIDITY_UNKNOWN: Final = math.nan
 #: QUESTION(Q34): housekeeping and neutron truth at every simulated second; rates per exposure second.
@@ -83,6 +82,7 @@ class _CapsuleState:
     pulses_since_housekeeping: int = 0
     exposure_at_housekeeping_ns: int = 0
     warned: set[str] = field(default_factory=set)
+    neutron_cache: tuple[Pose, RayScene, neutron_field.NeutronState] | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +104,7 @@ class Emulator:
         *,
         pod_prims: Sequence[GeometryPrim] = (),
         raster: MoistureRaster | None = None,
+        backend: Backend | None = None,
     ) -> None:
         """Prepare the static scene, the muon source and one set of random streams per capsule.
 
@@ -114,6 +115,8 @@ class Emulator:
             pod_prims: geometry of the pod asset in ``capsule_footprint``; placed at every pod's pose so
                 pods shadow muons like other scene objects (QUESTIONS.md Q09, Q32).
             raster: the soil-moisture raster of the terrain, if any.
+            backend: where the ray queries, bar crossings, muon sampling and hit generation run
+                (T09); the CPU reference by default.
 
         Raises:
             ValueError: if the muon generator is unknown.
@@ -122,6 +125,11 @@ class Emulator:
             raise ValueError(f"unknown muon_generator {config.cosmic_ray.muon_generator!r}; allowed {MUON_GENERATORS}")
         self.config = config
         self.tables = tables
+        self.backend: Backend = backend if backend is not None else ReferenceBackend()
+        response = tables.response
+        self.hit_model = detector.HitModel(
+            response.light_yield_pe_per_mm, response.muon_threshold_pe, response.muon_time_jitter_ps
+        )
         self.acceleration = Fraction(config.simulation.time_acceleration)
         self.theta_max_rad = math.radians(config.cosmic_ray.muon_theta_max_deg)
         self.source = MuonSource(
@@ -307,7 +315,7 @@ class Emulator:
         count = int(rng.poisson(area_m2 * self.source.rate_m2_s * duration_s))
         if count == 0:
             return []
-        sampled = self.source.sample(count, rng)
+        sampled = self.backend.sample_muons(self.source, count, rng)
         uv = low + rng.random((count, 2)) * (high - low)
         times = np.sort(rng.integers(exposure_from, exposure_to, size=count, endpoint=False), kind="stable")
         entry = uv[:, :1] * axis_u + uv[:, 1:] * axis_v
@@ -318,12 +326,12 @@ class Emulator:
         offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
         local_entry = (entry - np.asarray(pose.translation_m)) @ rotation - offset
         local_travel = travel @ rotation
-        lengths, _ = detector.bar_path_lengths(local_entry, local_travel, self.boxes)
+        lengths, _ = self.backend.bar_path_lengths(local_entry, local_travel, self.boxes)
         accepted = np.flatnonzero(detector.in_acceptance(lengths, self.boxes))
         if len(accepted) == 0:
             return []
         upward = -travel[accepted]
-        segments = scene.segments(entry[accepted] + RAY_START_OFFSET_M * upward, upward)
+        segments = self.backend.segments(scene, entry[accepted] + RAY_START_OFFSET_M * upward, upward)
         column = transport.build_column(segments, scene.solids)
         cos_axis = local_travel[accepted, 2]
         needed = transport.energy_needed_mev(
@@ -403,23 +411,16 @@ class Emulator:
         angles = state.transport_rng.standard_normal((len(rows), 2)) * width[:, np.newaxis]
         travel_map = local_travel[rows] @ rotation.T
         scattered = transport.rotate_directions(travel_map, angles[:, 0], angles[:, 1]) @ rotation
-        lengths, t_mid = detector.bar_path_lengths(local_entry[rows], scattered, self.boxes)
+        lengths, t_mid = self.backend.bar_path_lengths(local_entry[rows], scattered, self.boxes)
         detector_energy = np.where(np.isfinite(state_at.kinetic_energy_mev), state_at.kinetic_energy_mev, 0.0)
         _, beta = muon.momentum_beta(np.maximum(detector_energy, 0.0))
         speed_m_s = np.maximum(np.asarray(beta), np.finfo(np.float64).tiny) * detector.SPEED_OF_LIGHT_M_S
-        response = self.tables.response
-        rng = state.detector_rng
+        fired = self.backend.fire(lengths, t_mid, speed_m_s, self.boxes, model=self.hit_model, rng=state.detector_rng)
         result: dict[int, tuple[records.MuonHit, ...]] = {}
-        for position, row in enumerate(rows):
-            crossed = np.flatnonzero(lengths[position] > 0.0)
-            amplitudes = rng.poisson(response.light_yield_pe_per_mm * lengths[position, crossed] * MM_PER_M)
-            fired = crossed[amplitudes >= response.muon_threshold_pe]
-            fired_amplitudes = amplitudes[amplitudes >= response.muon_threshold_pe]
-            jitter = rng.normal(0.0, response.muon_time_jitter_ps, size=len(fired))
-            planes = set(self.boxes.plane[fired].tolist())
-            if len(planes) < detector.PLANES:
+        for row, muon_hits in zip(rows, fired, strict=True):
+            if muon_hits is None:
                 continue
-            times_ps = np.rint(t_mid[position, fired] / speed_m_s[position] * PS_PER_S + jitter).astype(np.int64)
+            channels, amplitudes, times_ps = muon_hits
             result[int(row)] = tuple(
                 records.MuonHit(
                     channel_id=int(channel),
@@ -429,14 +430,24 @@ class Emulator:
                     amplitude_pe=float(amplitude),
                     time_offset_ps=int(time_ps),
                 )
-                for channel, amplitude, time_ps in zip(fired, fired_amplitudes, times_ps, strict=True)
+                for channel, amplitude, time_ps in zip(channels, amplitudes, times_ps, strict=True)
             )
         return result
 
     # --- neutrons -----------------------------------------------------------------------------------
     def _neutron_state(self, state: _CapsuleState, pose: Pose, scene: RayScene) -> neutron_field.NeutronState | None:
+        """The neutron field at the module; reused while the pose and the scene stay the same (T09)."""
         if self.soil is None:
             return None
+        cached = state.neutron_cache
+        if cached is not None and cached[0] == pose and cached[1] is scene:
+            return cached[2]
+        result = self._evaluate_neutron_state(state, pose, scene)
+        state.neutron_cache = (pose, scene, result)
+        return result
+
+    def _evaluate_neutron_state(self, state: _CapsuleState, pose: Pose, scene: RayScene) -> neutron_field.NeutronState:
+        assert self.soil is not None  # noqa: S101 - checked by the caller
         module = pose.apply(np.array([translation_m(NEUTRON_DETECTOR_LINK, CAPSULE_FOOTPRINT)]))
         height = float(scene.first_hit_m(module, DOWNWARD[np.newaxis, :], self.terrain_paths)[0])
         if not math.isfinite(height):

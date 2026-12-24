@@ -14,6 +14,10 @@ dependencies = [
     "pyyaml>=6.0.3",
 ]
 
+[project.optional-dependencies]
+# Fast backend (T09): NVIDIA Warp kernels, on the CPU or a CUDA device.
+warp = ["warp-lang>=1.10"]
+
 [project.scripts]
 cosmic-emulate = "cosmic_emulator.cli:main"
 

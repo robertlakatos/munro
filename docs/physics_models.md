@@ -436,7 +436,7 @@ v0 therefore uses f_h(z_d) = 1, with the footprint independent of z_d on [0.1, 1
 
 Each attribute states the model version and the source of each parameter.
 
-**Use (Q30).** The CPU reference backend of T06 evaluates w(r) and R86 directly from §4.3, so it does not need the kernel table: it only warns at start-up if the table is missing. T06 builds the table (`tools/build_tables.py`), and the Warp backend (T09) interpolates it.
+**Use (Q30, Q41).** Every backend evaluates w(r) and R86 directly from §4.3, so none of them needs the kernel table; a missing table only causes a warning at start-up. The emulator evaluates the model once per pose and reuses the result while the pod stands still. The Warp backend (T09) keeps this evaluation instead of interpolating the table, so that its event stream stays the reference's. T06 builds the table (`tools/build_tables.py`) and keeps it version-checked for later use, e.g. by the Isaac Sim extension.
 
 ### 4.7 Neglected effects
 

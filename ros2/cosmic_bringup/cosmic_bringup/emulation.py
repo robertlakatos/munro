@@ -67,6 +67,9 @@ def _setup(context: LaunchContext) -> list[object]:
                 "tables_root": _resolve(root, _argument(context, "tables_root")),
                 "capsule_ids": ",".join(capsule_ids),
                 "step_period_s": float(_argument(context, "step_period_s")),
+                "backend": _argument(context, "backend"),
+                "warp_device": _argument(context, "warp_device"),
+                "warp_rng": _argument(context, "warp_rng"),
             }
         ],
     )
@@ -128,6 +131,9 @@ def emulation_description(*, scene: str, scenario: str, duration_s: float = 0.0)
         "duration_s": (str(duration_s), "simulated duration in seconds; 0 runs until stopped"),
         "real_time_factor": ("1.0", "simulation seconds per wall-clock second"),
         "step_period_s": ("0.1", "emulator step in simulation seconds"),
+        "backend": ("reference", "computation backend: reference or warp (T09)"),
+        "warp_device": ("auto", "Warp device: auto, cpu or cuda"),
+        "warp_rng": ("host", "random numbers of the warp backend: host (reference stream) or device"),
         "start_delay_s": ("1.0", "wall-clock wait after all subscribers are ready"),
         "linger_s": ("3.0", "wall-clock wait after the scenario ends, before shutdown"),
         "record": ("false", "record every topic with rosbag2 (MCAP)"),

@@ -46,6 +46,7 @@ GAP_MATERIAL: Final = "air"
 #: Layer 0 measures X (bars run along Y), layer 1 measures Y (bars run along X).
 MEASURED_AXIS: Final = {LAYER_MEASURES_X: 0, LAYER_MEASURES_Y: 1}
 M_PER_MM: Final = 1.0e-3
+MM_PER_M: Final = 1000.0
 PS_PER_S: Final = 1.0e12
 #: Speed of light in vacuum, m/s (exact by definition, SI).
 SPEED_OF_LIGHT_M_S: Final = 299_792_458.0
@@ -166,3 +167,46 @@ def in_acceptance(length_m: FloatArray, boxes: BarBoxes) -> npt.NDArray[np.bool_
     """Return whether each line crosses at least one bar in every plane (geometric 3-plane coincidence)."""
     crossed = length_m > 0.0
     return np.all([np.any(crossed[:, boxes.plane == plane], axis=1) for plane in range(PLANES)], axis=0)
+
+
+@dataclass(frozen=True, slots=True)
+class HitModel:
+    """Parameters of the hit model of section 5.1 (from the detector-response table)."""
+
+    light_yield_pe_per_mm: float
+    threshold_pe: float
+    time_jitter_ps: float
+
+
+#: Fired bars of one muon: channel ids, amplitudes (photoelectrons) and time offsets (ps).
+Fired = tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64]]
+
+
+def fire(
+    length_m: FloatArray,
+    t_mid_m: FloatArray,
+    speed_m_s: FloatArray,
+    boxes: BarBoxes,
+    *,
+    model: HitModel,
+    rng: np.random.Generator,
+) -> list[Fired | None]:
+    """Turn the bar crossings of each muon into hits (section 5.1), muon by muon in a fixed order.
+
+    Per muon: Poisson photoelectrons with mean light yield × path length in every crossed bar, a
+    threshold, Gaussian time jitter for the bars that fired, and the 3-plane coincidence. ``None``
+    marks a muon without a coincidence.
+    """
+    result: list[Fired | None] = []
+    for position in range(len(length_m)):
+        crossed = np.flatnonzero(length_m[position] > 0.0)
+        amplitudes = rng.poisson(model.light_yield_pe_per_mm * length_m[position, crossed] * MM_PER_M)
+        keep = amplitudes >= model.threshold_pe
+        fired = crossed[keep]
+        jitter = rng.normal(0.0, model.time_jitter_ps, size=len(fired))
+        if len(set(boxes.plane[fired].tolist())) < PLANES:
+            result.append(None)
+            continue
+        times_ps = np.rint(t_mid_m[position, fired] / speed_m_s[position] * PS_PER_S + jitter).astype(np.int64)
+        result.append((fired.astype(np.int64), amplitudes[keep].astype(np.int64), times_ps))
+    return result

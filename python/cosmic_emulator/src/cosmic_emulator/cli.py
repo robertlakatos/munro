@@ -19,6 +19,7 @@ from typing import Final
 
 from cosmic_core.config import ConfigError
 from cosmic_core.units import s_to_ns
+from cosmic_emulator.backends import BACKENDS, DEVICES, RNG_MODES, make_backend
 from cosmic_emulator.loader import build_emulator, load_inputs
 from cosmic_emulator.output import RunWriter
 from cosmic_emulator.pdg import PdgTableError
@@ -42,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tables-root", type=Path, default=Path(), help="base of relative table paths")
     parser.add_argument("--pod-asset", type=Path, help="pod USD asset (default: found above the scene)")
     parser.add_argument("--no-pod-geometry", action="store_true", help="do not trace the pods' own geometry")
+    parser.add_argument("--backend", default="reference", choices=BACKENDS, help="computation backend (T09)")
+    parser.add_argument("--device", default="auto", choices=DEVICES, help="Warp device (backend warp)")
+    parser.add_argument(
+        "--rng", default="host", choices=RNG_MODES, help="random numbers of the warp backend: host streams or device"
+    )
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     return parser
 
@@ -62,7 +68,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             use_pod_geometry=not args.no_pod_geometry,
         )
         trajectories = read_pose_csv(args.poses)
-        emulator = build_emulator(inputs)
+        emulator = build_emulator(inputs, make_backend(args.backend, device=args.device, rng=args.rng))
         step_ns = s_to_ns(args.step_s)
         end_ns = s_to_ns(args.duration_s)
         capsule_ids = inputs.config.capsule_ids
@@ -73,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if stamp_ns >= end_ns:
                     break
                 stamp_ns = min(stamp_ns + step_ns, end_ns)
-    except (ConfigError, TableError, PdgTableError, PoseFileError, ValueError, OSError) as error:
+    except (ConfigError, TableError, PdgTableError, PoseFileError, ValueError, OSError, ImportError) as error:
         print(f"cosmic-emulate: {error}", file=sys.stderr)
         return EXIT_ERROR
     return 0

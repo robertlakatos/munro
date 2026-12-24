@@ -14,7 +14,7 @@ cosmic-planner = { workspace = true }
 dev = [
     "cosmic-core",
     "cosmic-scene",
-    "cosmic-emulator",
+    "cosmic-emulator[warp]",
     "cosmic-planner",
     "hypothesis>=6.177",
     "mutmut>=3.10",
@@ -50,6 +50,8 @@ ignore = [
 # Physics notation (θ, ρ, ϱ, α, −, ×) in docstrings and comments mirrors docs/physics_models.md.
 "cosmic_emulator/**" = ["RUF001", "RUF002", "RUF003"]
 "cosmic_planner/**" = ["RUF001", "RUF002", "RUF003"]
+# Warp kernels take their arrays positionally (wp.launch inputs), and they are not methods.
+"cosmic_emulator/src/cosmic_emulator/backends/warp_kernels.py" = ["RUF001", "RUF002", "RUF003", "PLR0913", "PLR0917", "N803"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -89,6 +91,13 @@ untyped_calls_exclude = ["trimesh"]
 module = ["pxr", "pxr.*", "h5py", "h5py.*", "pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
+# QUESTION(Q41): Warp kernels are Warp's language (compiled to C++: vector indexing, unsigned shifts,
+# multi-dimensional thread ids), not Python; mypy's model of them is wrong. The host side of the backend
+# (warp_backend.py) stays strict, and the kernels are checked by the equivalence tests.
+[[tool.mypy.overrides]]
+module = ["cosmic_emulator.backends.warp_kernels"]
+ignore_errors = true
+
 # --- pytest ----------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["cosmic_core/tests", "cosmic_scene/tests", "cosmic_emulator/tests", "cosmic_planner/tests"]
@@ -104,4 +113,5 @@ source_pkgs = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner
 fail_under = 90
 show_missing = true
 skip_covered = true
-exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]
+# Kernel bodies are compiled by Warp, so coverage cannot see them run (QUESTIONS.md Q41).
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:", "@wp\\.(kernel|func)"]
