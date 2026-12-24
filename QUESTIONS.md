@@ -311,3 +311,65 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). It meets "without changing results" literally where it can, and it keeps the kernels shareable with T11.
 - Temporary choice in code (marked `QUESTION(Q41)` in `python/pyproject.toml`): (a).
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q42 – Which reference data may be committed (T10, 2026-12-24)
+- Question: T10 asks for reference datasets with their terms, and "if a dataset's terms do not allow redistribution, store only a download script and the checksum". The sources have different terms: BESS-TeV is © Elsevier, with arXiv's licence granted to arXiv only; PDG 2024 is CC BY 4.0; PDG 2022 is CC BY-NC 4.0; Köhli 2015 and Felsenkeller 2019 use arXiv's non-exclusive licence; Zreda 2012 is CC BY 3.0.
+- Options:
+  - (a) commit only the few published numbers a check needs, each in a `values.json` with citation and a `SOURCE.md`; whole tables that grant no redistribution (BESS-TeV), or that are large and already fetched by the emulator (PDG muon tables), stay download-only with SHA-256;
+  - (b) commit every table as CSV;
+  - (c) download everything at validation time.
+- Recommendation: (a). Single published values with a citation are facts. Only the table whose terms are unclear stays outside the repository. The BESS-TeV download checks two digests: the arXiv PDF, and the CSV extracted from it (`pdftotext -layout` plus a parser that must find all 65 rows). The CSV digest still holds if arXiv re-renders the PDF.
+- Temporary choice (in `physics/reference/README.md` and `physics/validation/reference_data.py`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q43 – Tolerances of the reference checks (T10, 2026-12-24)
+- Question: T10 asks for tolerances "proposed in the PR and approved by the user". Most references state no uncertainty, or give their value only as "≈".
+- Options: (a) the rules below; (b) one fixed tolerance for every check; (c) report the deviations without pass/fail.
+- Option (a) in detail:
+  - a statement written with "≈" and one significant digit (1 cm⁻² min⁻¹, 4 GeV, cos²θ, "≈ 20 %"): ±25 %, since rounding to one digit alone spans more than that;
+  - the vertical intensity "≈ 70 m⁻² s⁻¹ sr⁻¹, recent measurements 10–15 % lower": the band 56–73.5, i.e. the stated value −20 %/+5 %;
+  - BESS-TeV spectrum: ±15 % per momentum bin. The flux model states no accuracy, and the PDG puts the spread of normalisations at 10–15 %;
+  - range tables: the PDG rows reproduced to 10⁻⁶; leave-one-out interpolation within 1 %; PDG 2022 Table 30.2 within 3 % plus half a unit of its last printed digit;
+  - Felsenkeller surface exponent n: 2σ of the measurement; Felsenkeller underground intensity: ±25 %, a sanity check, because the effective overburden comes from the authors' own range model and the rock is not standard rock;
+  - Köhli 2015 footprint statements: their stated total uncertainty, 6 %; D86 ±10 %, because the bulk density behind the stated depths is not given;
+  - golden data: 4σ, with Poisson or binomial variance plus the quadrature uncertainty.
+- Recommendation: (a). Every tolerance comes from the reference's own precision or the stated spread of the measurements, not from the model's result.
+- Temporary choice (in `physics/validation/validation_checks.py` and `python/cosmic_emulator/tests/test_golden.py`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24); the user may tighten any tolerance in review.
+
+## Q44 – Deviations beyond tolerance in the reference checks (T10, 2026-12-24)
+- Question: five checks of `docs/validation/report.md` deviate by more than their tolerance (Q43). One more passes only within its wide sanity tolerance. Are these deviations acceptable for v0?
+- Findings:
+  - **V1.2, range at 10 TeV:** +13 % against PDG 2022 Table 30.2. The table gives the *average* range, presumably including energy-loss fluctuations (radiative losses dominate above ε ≈ 500 GeV). The emulator uses the CSDA range. 10 TeV lies above the product's energy range of 1 TeV and its opacity limit of ≈ 100 GeV in rock (`docs/physics_models.md` §3.6). Agreement at 10 GeV to 1 TeV: −2.6 % to +0.1 %.
+  - **V2.1, BESS-TeV spectrum:** the model lies 10–15 % above the data between 20 and 60 GeV/c; at 34.5 GeV/c it is +15.0 %, just outside ±15 %. Below 10 GeV/c it agrees within ±10 %. This is a shape difference of the Guan et al. (2015) model, not noise (χ² = 486 for 65 bins). The PDG notes that recent measurements, BESS-TeV among them, favour a 10–15 % lower normalisation.
+  - **V3.3b, mean energy through a horizontal plane:** 6.2 GeV against "≈ 4 GeV". The vertical mean (V3.3a) is 4.4 GeV and passes. The PDG statement does not say how the mean is weighted; integrated over a plane, inclined, harder muons raise the mean.
+  - **V4.1, Felsenkeller at 138 m w.e.:** 1.40 against the measured 1.73 m⁻² s⁻¹ sr⁻¹ (−19 %), inside the ±25 % sanity tolerance. The energy needed agrees with the authors' range relation to 1.2 % (V4.2), so the difference lies in the flux above ≈ 30 GeV or in the effective overburden. The model is not low against BESS-TeV in that range (V2).
+  - **V5.1, R86 for purely dry bare soil:** 214 m against 240 m (−11 %). θ = 0 is outside the model's domain (θ ≥ 0.02, Schrön et al. 2017), which revises the Köhli 2015 functions.
+  - **V5.3, R86 at h = 10 g/m³ over θ = 0.01–0.30:** 130–195 m against 168–220 m. Wet soil is −23 % and dry soil −11 %. The reference is a coastal-transect simulation (Köhli 2015, Sect. 4.6). The model follows the revised functions of Schrön et al. (2017); the paper's R86 matrix and Schrön's toolbox were not available for a direct comparison. V5.2 (h = 5 g/m³, θ = 0.05) agrees to −2 %.
+- Options: (a) accept these for v0 as recorded deviations and keep the checks in the report; (b) change the models: a different flux model for V2, range with fluctuations for V1.2, footprint functions for V5; (c) widen the tolerances until the checks pass.
+- Recommendation: (a). None of the deviations lies in the range Milestone 1 depends on: imaging uses ratios of muon rates at energies below 1 TeV, and the neutron rate model (Desilets/Zreda) is separate from the footprint radius. Option (c) would hide them. Option (b) belongs in a later physics task, with the toolbox values for V5.
+- Temporary choice: (a); the checks carry the mark "deviation (recorded)" with this question id.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q45 – Validation of the neutron calibration function (T10, 2026-12-24)
+- Question: T10 asks for published calibration results of cosmic-ray neutron sensing as a reference. Validating θ(N/N₀) against nature needs pairs of sampled soil moisture and neutron counts.
+- Findings: Zreda et al. (2012) report a mean absolute difference of 0.013 m³/m³ over nine sample sets at San Pedro. The pairs appear only in their Fig. 7, and no open pointwise dataset was found. The calibration constants themselves are verified against the paper by the Lean vectors (T05).
+- Options: (a) record the check as "not checkable" until a measured dataset is available; (b) digitise Fig. 7; (c) use the project's own measurements later (`needs_measurement` for N₀ already).
+- Recommendation: (a) now, then (c) once the hardware measures. Option (b) would produce numbers with an unknown reading error.
+- Temporary choice: (a), check V6.1.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q46 – Optional offline cross-check with PROPOSAL or OpenMC (T10, 2026-12-24)
+- Question: deliverable 3 of T10 allows an optional cross-check of muon ranges with PROPOSAL and of neutron moderation with OpenMC.
+- Options: (a) skip it in T10; (b) add the scripts now.
+- Recommendation: (a). The range tables already agree with PDG 2022 Table 30.2 to 3 % up to 1 TeV (an independent calculation). OpenMC would need its own soil model, a project of its own. Neither is a dependency of the product, which imports neither (acceptance criterion 3).
+- Temporary choice: (a); no reference has provenance `cross_check`.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q47 – Effect of people near a pod on the neutron rate (T10, 2026-12-24)
+- Question: T10 asks the person and crowd scenes to quantify the effect of people near a pod (ADR-0001). The muon effect follows from the transport. The v0 neutron model, however, sees only the terrain moisture (`docs/physics_models.md` §4.7).
+- Findings (golden data): people at 1–8 m change the pod's muon rate by −0.03 % and −0.02 %, the largest bin transmission by 0.3 %; the neutron rate does not change, by construction.
+- Options: (a) report the muon effect and state that the neutron effect is not modelled in v0; (b) add a hydrogen term for nearby prims, which no cited source quantifies for the module.
+- Recommendation: (a). Option (b) would be invented physics (CLAUDE.md §5 rule 5).
+- Temporary choice: (a), in the report section "Effect of people near a pod".
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
