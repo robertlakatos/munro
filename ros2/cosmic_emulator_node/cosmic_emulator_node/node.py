@@ -35,6 +35,7 @@ from tf2_ros import Buffer, StaticTransformBroadcaster, TransformListener
 from cosmic_core.frames import CAPSULE_FOOTPRINT, POD_FRAMES, ROOT_FRAME, prefixed
 from cosmic_core.units import NS_PER_S, s_to_ns
 from cosmic_emulator import records
+from cosmic_emulator.backends import make_backend
 from cosmic_emulator.emulator import Emulator
 from cosmic_emulator.imu import ImuEmulator
 from cosmic_emulator.loader import Inputs, build_emulator, load_inputs
@@ -106,6 +107,9 @@ class EmulatorNode(Node):
         imu_ns = s_to_ns(float(self.declare_parameter("imu_period_s", 0.01).value))
         tf_cache_s = float(self.declare_parameter("tf_cache_s", 60.0).value)
         publish_pod_frames = bool(self.declare_parameter("publish_pod_frames", True).value)
+        backend = str(self.declare_parameter("backend", "reference").value)
+        warp_device = str(self.declare_parameter("warp_device", "auto").value)
+        warp_rng = str(self.declare_parameter("warp_rng", "host").value)
 
         inputs = load_inputs(
             Path(scene),
@@ -116,7 +120,8 @@ class EmulatorNode(Node):
         )
         self._inputs = _select_capsules(inputs, [part.strip() for part in wanted.split(",") if part.strip()])
         self.capsule_ids = self._inputs.config.capsule_ids
-        self.emulator: Emulator = build_emulator(self._inputs)
+        self._backend = make_backend(backend, device=warp_device, rng=warp_rng)
+        self.emulator: Emulator = build_emulator(self._inputs, self._backend)
         self._types = MessageTypes.from_ros()
         self._topic_publishers: dict[str, Any] = {}
         for capsule_id in self.capsule_ids:
@@ -179,7 +184,7 @@ class EmulatorNode(Node):
         self._drain()
 
     def _restart(self) -> None:
-        self.emulator = build_emulator(self._inputs)
+        self.emulator = build_emulator(self._inputs, self._backend)
         self._schedule.reset()
         self._pending.clear()
         self._tf_buffer.clear()
@@ -256,7 +261,7 @@ def main(args: list[str] | None = None) -> None:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, ImportError) as error:
         get_logger("cosmic_emulator").fatal(f"cannot start: {error}")
         raise SystemExit(EXIT_ERROR) from error
     finally:

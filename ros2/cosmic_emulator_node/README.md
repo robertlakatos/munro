@@ -33,6 +33,9 @@ It also publishes the fixed pod frames of spec section 3 on `/tf_static`.
 | `use_pod_geometry` | `true` | Trace the pods' own geometry (QUESTIONS.md Q32) |
 | `capsule_ids` | `""` | Comma-separated subset of the pods; empty means all |
 | `step_period_s` | `0.1` | Emulator step in simulation seconds |
+| `backend` | `reference` | `reference` (numpy) or `warp` (NVIDIA Warp kernels, T09); `warp` needs `cosmic-emulator[warp]` |
+| `warp_device` | `auto` | `auto` (CUDA if present), `cpu` or `cuda` |
+| `warp_rng` | `host` | `host`: the reference's event stream; `device`: random numbers on the device, statistically equivalent |
 | `imu_period_s` | `0.01` | IMU sample period (100 Hz, spec section 5) |
 | `tf_cache_s` | `60.0` | Length of the transform buffer |
 | `publish_pod_frames` | `true` | Publish the fixed pod frames on `/tf_static` |

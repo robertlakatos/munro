@@ -35,6 +35,7 @@ ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true bag:=field
 | `duration_s` | per launch file | Simulated duration; `0` runs until stopped |
 | `real_time_factor` | `1.0` | Simulation seconds per wall-clock second |
 | `step_period_s` | `0.1` | Emulator step |
+| `backend`, `warp_device`, `warp_rng` | `reference`, `auto`, `host` | Computation backend of the emulator (T09, `docs/guides/performance.md`) |
 | `start_delay_s` | `1.0` | Wall-clock wait before the clock starts |
 | `linger_s` | `3.0` | Wall-clock wait after the end |
 | `record` | `false` | Record every topic, including `/tf`, `/tf_static` and `/clock`, with rosbag2 (MCAP). Headers carry simulation time; the bag's log time is the wall-clock receive time, because rosbag2 with `--use-sim-time` subscribes only after the first non-zero `/clock` and would lose the first messages |
