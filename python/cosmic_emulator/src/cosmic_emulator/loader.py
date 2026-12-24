@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Final
 
 from cosmic_core.config import EnvironmentConfig, load_config
+from cosmic_emulator.backends import Backend
 from cosmic_emulator.emulator import LOGGER, Emulator, EmulatorTables
 from cosmic_emulator.tables import TableError, read_energy_threshold_tables, read_neutron_kernel, read_response
 from cosmic_scene.raster import MoistureRaster, read_raster
@@ -105,6 +106,8 @@ def load_inputs(
     return Inputs(config, config_path, scene, tables, pod_prims, raster)
 
 
-def build_emulator(inputs: Inputs) -> Emulator:
-    """Create the emulator from loaded inputs."""
-    return Emulator(inputs.config, inputs.scene, inputs.tables, pod_prims=inputs.pod_prims, raster=inputs.raster)
+def build_emulator(inputs: Inputs, backend: Backend | None = None) -> Emulator:
+    """Create the emulator from loaded inputs (on the reference backend unless one is given, T09)."""
+    return Emulator(
+        inputs.config, inputs.scene, inputs.tables, pod_prims=inputs.pod_prims, raster=inputs.raster, backend=backend
+    )

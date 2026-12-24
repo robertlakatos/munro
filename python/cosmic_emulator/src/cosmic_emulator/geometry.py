@@ -195,7 +195,7 @@ def triangle_hits(origins: FloatArray, directions: FloatArray, triangles: FloatA
     return np.where(hit, t, np.inf), cosine
 
 
-def _ragged_to_matrix(rows: IntArray, values: FloatArray, extra: FloatArray, n: int) -> tuple[FloatArray, FloatArray]:
+def ragged_to_matrix(rows: IntArray, values: FloatArray, extra: FloatArray, n: int) -> tuple[FloatArray, FloatArray]:
     """Group (row, value) pairs into an (n, width) matrix sorted per row, padded with inf."""
     if len(rows) == 0:
         return np.full((n, 0), np.inf), np.zeros((n, 0))
@@ -212,7 +212,7 @@ def _ragged_to_matrix(rows: IntArray, values: FloatArray, extra: FloatArray, n: 
     return matrix, other
 
 
-def _merge_duplicates(hits: FloatArray, extra: FloatArray) -> tuple[FloatArray, FloatArray]:
+def merge_duplicates(hits: FloatArray, extra: FloatArray) -> tuple[FloatArray, FloatArray]:
     """Drop hits closer than DUPLICATE_HIT_M to the previous one on the same row (rows sorted)."""
     if hits.shape[1] <= 1:
         return hits, extra
@@ -262,24 +262,43 @@ class RayScene:
     def segments(self, origins_m: FloatArray, directions: FloatArray) -> Segments:
         """Return the material segments along rays starting at ``origins_m`` with unit ``directions``."""
         n = len(origins_m)
+        hits: dict[int, tuple[FloatArray, FloatArray]] = {}
+        if self.solids and n:
+            solid_exit = box_exit(origins_m, directions, self.solid_low_m, self.solid_high_m)
+            for index in np.flatnonzero(np.any(np.isfinite(solid_exit), axis=0)):
+                candidates = np.flatnonzero(np.isfinite(solid_exit[:, index]))
+                matrix, cosine = self._hits(self.solids[index], origins_m[candidates], directions[candidates])
+                full = np.full((n, matrix.shape[1]), np.inf)
+                full_cos = np.zeros((n, matrix.shape[1]))
+                full[candidates], full_cos[candidates] = matrix, cosine
+                hits[int(index)] = (full, full_cos)
+        return self.assemble(origins_m, directions, hits)
+
+    def assemble(
+        self, origins_m: FloatArray, directions: FloatArray, hits: dict[int, tuple[FloatArray, FloatArray]]
+    ) -> Segments:
+        """Turn the sorted, merged hits of each solid into segments (shared by every backend).
+
+        Args:
+            origins_m: (N, 3) ray origins.
+            directions: (N, 3) unit directions.
+            hits: by solid index, the (N, width) hit parameters sorted per row (inf padded, duplicates
+                merged as by :func:`merge_duplicates`) and the |cos| to the surface normal at each hit.
+        """
+        n = len(origins_m)
         if not self.solids or n == 0:
             empty = np.zeros((n, 0))
             return Segments(empty, empty, np.zeros((n, 0), dtype=np.int64), np.zeros(n))
-        solid_exit = box_exit(origins_m, directions, self.solid_low_m, self.solid_high_m)
         ins: list[FloatArray] = []
         outs: list[FloatArray] = []
         owners: list[IntArray] = []
-        for index in np.flatnonzero(np.any(np.isfinite(solid_exit), axis=0)):
-            solid = self.solids[index]
-            candidates = np.flatnonzero(np.isfinite(solid_exit[:, index]))
-            t_in, t_out = self._solid_intervals(solid, origins_m[candidates], directions[candidates])
+        for index in sorted(hits):
+            matrix, cosine = hits[index]
+            t_in, t_out = self._intervals(self.solids[index], matrix, cosine)
             if t_in.shape[1] == 0:
                 continue
-            full_in = np.full((n, t_in.shape[1]), np.inf)
-            full_out = np.full((n, t_in.shape[1]), np.inf)
-            full_in[candidates], full_out[candidates] = t_in, t_out
-            ins.append(full_in)
-            outs.append(full_out)
+            ins.append(t_in)
+            outs.append(t_out)
             owners.append(np.full((n, t_in.shape[1]), index, dtype=np.int64))
         top = box_exit(origins_m, directions, self.low_m[np.newaxis], self.high_m[np.newaxis])[:, 0]
         top = np.where(np.isfinite(top), top, 0.0)
@@ -321,13 +340,11 @@ class RayScene:
         rows = np.concatenate(rows_list) if rows_list else np.zeros(0, dtype=np.int64)
         values = np.concatenate(t_list) if t_list else np.zeros(0)
         cosines = np.concatenate(cos_list) if cos_list else np.zeros(0)
-        matrix, cos_matrix = _ragged_to_matrix(rows, values, cosines, len(origins))
-        return _merge_duplicates(matrix, cos_matrix)
+        matrix, cos_matrix = ragged_to_matrix(rows, values, cosines, len(origins))
+        return merge_duplicates(matrix, cos_matrix)
 
-    def _solid_intervals(
-        self, solid: Solid, origins: FloatArray, directions: FloatArray
-    ) -> tuple[FloatArray, FloatArray]:
-        hits, cosine = self._hits(solid, origins, directions)
+    @staticmethod
+    def _intervals(solid: Solid, hits: FloatArray, cosine: FloatArray) -> tuple[FloatArray, FloatArray]:
         if solid.shell_thickness_m is None:
             return _closed_intervals(hits)
         length = solid.shell_thickness_m / np.maximum(cosine, PARALLEL_EPSILON)
