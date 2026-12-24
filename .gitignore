@@ -34,8 +34,8 @@ log/
 lake-packages/
 
 # --- Data -------------------------------------------------------------------
-# HDF5 is ignored except where it is versioned reference or golden data.
-# QUESTION(Q02): physics tables under tables/ may need to be versioned too.
+# HDF5 is ignored except where it is versioned reference or golden data. The emulator tables under
+# tables/ are rebuilt by tools/build_tables.py and not committed (QUESTIONS.md Q02, Q27).
 *.h5
 !tests/golden/**/*.h5
 !physics/reference/**/*.h5
