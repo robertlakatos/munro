@@ -73,18 +73,75 @@ COLOURS: Final = {
     "soil_dry": (0.55, 0.42, 0.30, 1.0),
     "concrete": (0.62, 0.62, 0.60, 1.0),
     "water": (0.20, 0.45, 0.85, 1.0),
+    "steel": (0.45, 0.47, 0.50, 1.0),
 }
+
+# --- Story demo site (T14) ----------------------------------------------------------------------------
+# A bridge deck over a parking garage whose roof sticks out to the south, defects of every kind in the deck
+# and the roof (some stacked above each other), and a park of varied soil moisture around them. All values
+# are test-scene parameters (sizes, positions, the densities of degraded zones), not physics constants.
+SITE_BRIDGE_DECK_LOW_M: Final = (-18.0, -5.0, 6.0)
+SITE_BRIDGE_DECK_HIGH_M: Final = (18.0, 5.0, 6.8)
+SITE_ABUTMENT_THICKNESS_M: Final = 1.0
+SITE_GARAGE_ROOF_LOW_M: Final = (2.0, -11.0, 3.0)
+SITE_GARAGE_ROOF_HIGH_M: Final = (16.0, 3.0, 3.3)
+SITE_GARAGE_COLUMNS_X_M: Final = (2.3, 9.0, 15.7)
+SITE_GARAGE_COLUMNS_Y_M: Final = (-10.7, -4.0, 2.7)
+#: Degraded (honeycombed) concrete: a lower density on the library's concrete (spec section 6, rule 1).
+SITE_DEGRADED_DECK_KG_M3: Final = 1600.0
+SITE_DEGRADED_ROOF_KG_M3: Final = 1500.0
+
+
+@dataclass(frozen=True)
+class Defect:
+    """A defect of the story site: a cavity in a structure, empty (air) or filled with another material."""
+
+    name: str
+    structure: str
+    size_m: tuple[float, float, float]
+    centre_m: tuple[float, float, float]
+    fill_material: str | None = None
+    fill_density_kg_m3: float | None = None
+    kind: str = "void"
+
+
+SITE_DEFECTS: Final[tuple[Defect, ...]] = (
+    Defect("deck_void", "bridge_deck", (1.6, 1.2, 0.4), (-10.0, 1.0, 6.4)),
+    Defect("deck_honeycomb", "bridge_deck", (2.0, 2.0, 0.5), (-3.0, -2.5, 6.4), "concrete", SITE_DEGRADED_DECK_KG_M3,
+           "low_density"),
+    Defect("deck_steel_plate", "bridge_deck", (1.2, 1.2, 0.08), (-14.0, -3.0, 6.3), "steel", None, "dense_inclusion"),
+    Defect("deck_water_pocket", "bridge_deck", (1.4, 1.0, 0.35), (6.0, 0.0, 6.4), "water", None, "water_filled"),
+    Defect("deck_delamination", "bridge_deck", (2.5, 2.0, 0.06), (12.0, -2.0, 6.55), kind="delamination"),
+    Defect("roof_void_under_bridge", "garage_roof", (1.2, 1.2, 0.2), (6.0, 0.0, 3.15)),
+    Defect("roof_void_outside", "garage_roof", (1.5, 1.0, 0.2), (9.0, -8.5, 3.15)),
+    Defect("roof_honeycomb", "garage_roof", (1.6, 1.6, 0.25), (13.5, 1.0, 3.15), "concrete", SITE_DEGRADED_ROOF_KG_M3,
+           "low_density"),
+)  # fmt: skip
+
+
+def _park(x_m: npt.NDArray[np.float64], y_m: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Park soil moisture: a wet meadow, a wet stream band, a dry sandy west and a dry knoll (m³/m³)."""
+    values = np.full_like(x_m, PARK_BASE_M3_M3)
+    values = np.where(x_m < PARK_SANDY_WEST_X_M, PARK_DRY_M3_M3, values)
+    values = np.where((np.abs(y_m - PARK_STREAM_Y_M) < PARK_STREAM_HALF_WIDTH_M) & (x_m > PARK_STREAM_START_X_M),
+                      PARK_STREAM_M3_M3, values)  # fmt: skip
+    meadow_x, meadow_y = PARK_MEADOW_CENTRE_M
+    values = np.where(np.hypot(x_m - meadow_x, y_m - meadow_y) < PARK_MEADOW_RADIUS_M, PARK_MEADOW_M3_M3, values)
+    knoll_x, knoll_y = PARK_KNOLL_CENTRE_M
+    return np.where(np.hypot(x_m - knoll_x, y_m - knoll_y) < PARK_KNOLL_RADIUS_M, PARK_DRY_M3_M3, values)
+
 
 Raster = Callable[[npt.NDArray[np.float64], npt.NDArray[np.float64]], npt.NDArray[np.float64]]
 
 
 @dataclass(frozen=True)
 class Solid:
-    """One geometry prim of a scene."""
+    """One geometry prim of a scene; ``density_kg_m3`` overrides the library value (spec section 6)."""
 
     path: str
     mesh: trimesh.Trimesh
     material_id: str
+    density_kg_m3: float | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +197,48 @@ def _bridge_solids() -> tuple[Solid, ...]:
     return tuple(solids)
 
 
+def _with_cavities(solid: trimesh.Trimesh, cavities: Sequence[Defect]) -> trimesh.Trimesh:
+    """The solid with closed cavities: inner boxes with inverted faces, so entry and exit points pair up."""
+    parts = [solid]
+    for defect in cavities:
+        cavity = _block(defect.size_m, defect.centre_m)
+        cavity.invert()
+        parts.append(cavity)
+    merged = trimesh.util.concatenate(parts)
+    if not isinstance(merged, trimesh.Trimesh):
+        raise TypeError("concatenating meshes must give a mesh")
+    return merged
+
+
+def _box_between(low_m: Sequence[float], high_m: Sequence[float]) -> trimesh.Trimesh:
+    size = [h - lo for lo, h in zip(low_m, high_m, strict=True)]
+    return _block(size, [(lo + h) / 2 for lo, h in zip(low_m, high_m, strict=True)])
+
+
+def site_solids(defects: Sequence[Defect] = SITE_DEFECTS) -> tuple[Solid, ...]:
+    """Bridge deck on two abutments, the garage roof on nine columns, and the defects' fillings."""
+    by_structure = {name: [d for d in defects if d.structure == name] for name in ("bridge_deck", "garage_roof")}
+    deck = _with_cavities(_box_between(SITE_BRIDGE_DECK_LOW_M, SITE_BRIDGE_DECK_HIGH_M), by_structure["bridge_deck"])
+    roof = _with_cavities(_box_between(SITE_GARAGE_ROOF_LOW_M, SITE_GARAGE_ROOF_HIGH_M), by_structure["garage_roof"])
+    solids = [Solid("structures/bridge_deck", deck, "concrete"), Solid("structures/garage_roof", roof, "concrete")]
+    deck_low, deck_high = SITE_BRIDGE_DECK_LOW_M, SITE_BRIDGE_DECK_HIGH_M
+    for name, x_m in (("abutment_west", deck_low[0]), ("abutment_east", deck_high[0] - SITE_ABUTMENT_THICKNESS_M)):
+        low = (x_m, deck_low[1], 0.0)
+        high = (x_m + SITE_ABUTMENT_THICKNESS_M, deck_high[1], deck_low[2])
+        solids.append(Solid(f"structures/{name}", _box_between(low, high), "concrete"))
+    half = COLUMN_SIZE_M / 2
+    roof_bottom = SITE_GARAGE_ROOF_LOW_M[2]
+    for ix, x_m in enumerate(SITE_GARAGE_COLUMNS_X_M):
+        for iy, y_m in enumerate(SITE_GARAGE_COLUMNS_Y_M):
+            column = _box_between((x_m - half, y_m - half, 0.0), (x_m + half, y_m + half, roof_bottom))
+            solids.append(Solid(f"structures/garage_column_{ix}{iy}", column, "concrete"))
+    for defect in defects:
+        if defect.fill_material is not None:
+            filler = _block(defect.size_m, defect.centre_m)
+            solids.append(Solid(f"defects/{defect.name}", filler, defect.fill_material, defect.fill_density_kg_m3))
+    return tuple(solids)
+
+
 def _person(index: int, x_m: float, y_m: float) -> Solid:
     body = cylinder(radius=PERSON_RADIUS_M, height=PERSON_HEIGHT_M, sections=PERSON_SECTIONS)
     return Solid(f"people/person_{index:02d}", translated(body, (x_m, y_m, PERSON_HEIGHT_M / 2)), PERSON_MATERIAL)
@@ -171,6 +270,20 @@ PATCHY_DISC_RADIUS_M: Final = 40.0
 PATCHY_STRIP_M3_M3: Final = 0.03
 PATCHY_STRIP_Y_M: Final = -100.0
 PATCHY_STRIP_HALF_WIDTH_M: Final = 10.0
+
+
+PARK_BASE_M3_M3: Final = 0.18
+PARK_DRY_M3_M3: Final = 0.07
+PARK_SANDY_WEST_X_M: Final = -120.0
+PARK_STREAM_M3_M3: Final = 0.32
+PARK_STREAM_Y_M: Final = -110.0
+PARK_STREAM_HALF_WIDTH_M: Final = 18.0
+PARK_STREAM_START_X_M: Final = -60.0
+PARK_MEADOW_M3_M3: Final = 0.38
+PARK_MEADOW_CENTRE_M: Final = (110.0, 90.0)
+PARK_MEADOW_RADIUS_M: Final = 55.0
+PARK_KNOLL_CENTRE_M: Final = (-40.0, 120.0)
+PARK_KNOLL_RADIUS_M: Final = 35.0
 
 
 def _patchy(x_m: npt.NDArray[np.float64], y_m: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
@@ -230,6 +343,18 @@ SCENES: Final[tuple[SceneSpec, ...]] = (
         terrain_size_m=SOIL_TERRAIN_SIZE_M,
         moisture=_patchy,
         default_moisture_m3_m3=PATCHY_BASE_M3_M3,
+    ),
+    SceneSpec(
+        "bridge_garage_park",
+        "Story demo site (T14): a 36 m bridge deck over a parking garage that sticks out to the south, eight"
+        " defects in deck and roof (two stacked), in a 400 m park of varied soil moisture; four imaging pods and"
+        " one neutron pod.",
+        ("c01", "c02", "c03", "c04", "c05"),
+        ((-10.0, 0.0), (6.0, 0.0), (9.0, -8.5), (13.5, 1.0), (40.0, 40.0)),
+        terrain_size_m=SOIL_TERRAIN_SIZE_M,
+        moisture=_park,
+        default_moisture_m3_m3=PARK_BASE_M3_M3,
+        solids=site_solids(),
     ),
     SceneSpec(
         "person_near_detector",
@@ -332,6 +457,8 @@ def write_scene(spec: SceneSpec, out_dir: Path) -> None:
     for solid in spec.solids:
         prim = define_mesh(stage, base, solid.path, solid.mesh, _colour(solid.material_id))
         prim.CreateAttribute(materials.MATERIAL_ID, Sdf.ValueTypeNames.Token).Set(solid.material_id)
+        if solid.density_kg_m3 is not None:
+            prim.CreateAttribute(materials.DENSITY, Sdf.ValueTypeNames.Float).Set(solid.density_kg_m3)
     stage.GetRootLayer().Save()
     (out_dir / ENVIRONMENT_FILE).write_text(environment_yaml(spec), encoding="utf-8")
 

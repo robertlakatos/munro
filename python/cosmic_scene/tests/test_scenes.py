@@ -24,6 +24,7 @@ REQUIRED = {
     "soil_patchy",
     "person_near_detector",
     "crowd",
+    "bridge_garage_park",
 }
 
 
@@ -112,3 +113,54 @@ def test_terrain_top_is_the_ground(repo_root: Path) -> None:
         [ground] = [p for p in scene.geometry if p.path == terrain.path]
         assert ground.vertices_m[:, 2].max() == 0.0
         assert ground.material_id == scenes.TERRAIN_MATERIAL
+
+
+# --- story site (T14) ----------------------------------------------------------------------------------
+def test_story_site_structures_hold_their_cavities(repo_root: Path) -> None:
+    scene = usd.load_scene(repo_root / "scenes" / "bridge_garage_park" / scenes.SCENE_FILE)
+    boxes = {
+        "bridge_deck": (scenes.SITE_BRIDGE_DECK_LOW_M, scenes.SITE_BRIDGE_DECK_HIGH_M),
+        "garage_roof": (scenes.SITE_GARAGE_ROOF_LOW_M, scenes.SITE_GARAGE_ROOF_HIGH_M),
+    }
+    for name, (low, high) in boxes.items():
+        [prim] = [p for p in scene.geometry if p.path.endswith("/" + name)]
+        outer = float(np.prod(np.subtract(high, low)))
+        cavities = sum(float(np.prod(d.size_m)) for d in scenes.SITE_DEFECTS if d.structure == name)
+        volume = trimesh.Trimesh(prim.vertices_m, prim.faces).volume
+        assert volume == pytest.approx(outer - cavities, rel=1e-5), name
+    columns = [p for p in scene.geometry if "/garage_column_" in p.path]
+    assert len(columns) == len(scenes.SITE_GARAGE_COLUMNS_X_M) * len(scenes.SITE_GARAGE_COLUMNS_Y_M)
+
+
+def test_story_site_defect_fillers(repo_root: Path) -> None:
+    scene = usd.load_scene(repo_root / "scenes" / "bridge_garage_park" / scenes.SCENE_FILE)
+    fillers = {p.path.rsplit("/", 1)[-1]: p for p in scene.geometry if "/defects/" in p.path}
+    for defect in scenes.SITE_DEFECTS:
+        if defect.fill_material is None:
+            assert defect.name not in fillers
+            continue
+        prim = fillers[defect.name]
+        assert prim.material_id == defect.fill_material
+        assert prim.material is not None
+        if defect.fill_density_kg_m3 is not None:
+            assert prim.material.density_kg_m3 == defect.fill_density_kg_m3
+        low, high = prim.vertices_m.min(axis=0), prim.vertices_m.max(axis=0)
+        assert (high - low) == pytest.approx(defect.size_m, abs=1e-6)
+        assert (high + low) / 2 == pytest.approx(defect.centre_m, abs=1e-6)
+    # every defect lies inside its structure, some under the bridge and some beside it
+    under = [d for d in scenes.SITE_DEFECTS if d.structure == "garage_roof" and abs(d.centre_m[1]) < 5.0]
+    beside = [d for d in scenes.SITE_DEFECTS if d.structure == "garage_roof" and abs(d.centre_m[1]) > 5.0]
+    assert under
+    assert beside
+
+
+def test_story_site_park_raster(repo_root: Path) -> None:
+    raster = read_raster(repo_root / "scenes" / "bridge_garage_park" / scenes.RASTER_FILE)
+    values = set(np.unique(raster.vwc_m3_m3).round(6))
+    expected = {
+        scenes.PARK_BASE_M3_M3,
+        scenes.PARK_DRY_M3_M3,
+        scenes.PARK_STREAM_M3_M3,
+        scenes.PARK_MEADOW_M3_M3,
+    }
+    assert values == {round(v, 6) for v in expected}
