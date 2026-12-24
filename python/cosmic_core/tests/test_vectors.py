@@ -16,7 +16,8 @@ from cosmic_core.capsule_ids import capsule_index, is_valid_capsule_id
 LoadVector = Callable[[str], Any]
 
 #: Which task reproduces which vector file. Every file in tests/vectors/ must be listed, so no
-#: vector is silently left untested; the planner vectors belong to T08 (cosmic_planner).
+#: vector is silently left untested; the planner vectors belong to T08 (cosmic_planner) and the
+#: physics vectors to T06 (cosmic_emulator).
 VECTOR_OWNERS = {
     "channel_map.json": "T03",
     "seed_streams.json": "T03",
@@ -24,12 +25,36 @@ VECTOR_OWNERS = {
     "capsules_needed.json": "T08",
     "plans.json": "T08",
     "check_plan.json": "T08",
+    "physics_muon_flux.json": "T06",
+    "physics_zenith_sampler.json": "T06",
+    "physics_muon_energy_loss.json": "T06",
+    "physics_highland.json": "T06",
+    "physics_neutron_calibration.json": "T06",
+    "physics_neutron_corrections.json": "T06",
+    "physics_neutron_footprint.json": "T06",
 }
+
+#: Largest tolerance a physics vector may state (task card T05: 1e-12 for direct formulas,
+#: 1e-9 for integrals, roots and table interpolation).
+MAX_PHYSICS_RELATIVE_TOLERANCE = 1e-9
 
 
 def test_every_vector_file_has_an_owner(repo_root: Path) -> None:
     files = {path.name for path in (repo_root / "tests" / "vectors").glob("*.json")}
     assert files == set(VECTOR_OWNERS)
+
+
+def test_physics_vectors_state_their_tolerances(load_vector: LoadVector) -> None:
+    names = [name for name in VECTOR_OWNERS if name.startswith("physics_")]
+    for name in names:
+        data = load_vector(name)
+        assert data["provenance"], name
+        assert data["groups"], name
+        for group in data["groups"]:
+            tolerance = group["tolerance"]
+            assert 0 < tolerance["relative"] <= MAX_PHYSICS_RELATIVE_TOLERANCE, (name, group["name"])
+            assert tolerance["absolute"] >= 0, (name, group["name"])
+            assert group["cases"], (name, group["name"])
 
 
 # --- channel_map.json -------------------------------------------------------------------------------

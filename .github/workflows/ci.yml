@@ -98,7 +98,7 @@ jobs:
   lean:
     name: lean
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: formal
@@ -125,16 +125,27 @@ jobs:
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      # Mathlib (physics proofs, T05) is pinned in lake-manifest.json; its prebuilt .olean files
+      # come from the Mathlib cache server, so CI never compiles Mathlib itself.
+      - name: Cache Mathlib build artefacts
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/mathlib
+          key: mathlib-${{ hashFiles('formal/lake-manifest.json', 'formal/lean-toolchain') }}
+
+      - name: Fetch Mathlib build cache
+        run: lake exe cache get
+
       - name: Build proofs, axiom audit and generator
         run: lake build
 
       - name: Regenerate test vectors
-        run: lake exe gen_vectors
+        run: lake exe gen_vectors "$RUNNER_TEMP/vectors"
 
+      # Discrete vectors must be byte-identical; physics vectors may differ in the last bit
+      # between CPU architectures and must agree 100 times tighter than their stated tolerance.
       - name: Test vectors are up to date
-        run: |
-          git diff --exit-code -- ../tests/vectors
-          test -z "$(git status --porcelain -- ../tests/vectors)"
+        run: python3 ../tools/compare_vectors.py ../tests/vectors "$RUNNER_TEMP/vectors"
 
   # ROS 2 packages build and test in the ros:jazzy container (CLAUDE.md section 7).
   # T07 extends this job with the emulator node and launch tests.

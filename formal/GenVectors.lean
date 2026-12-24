@@ -232,4 +232,11 @@ def main (args : List String) : IO UInt32 := do
   writeVector dir "check_plan.json" (← checkPlan)
   writeVector dir "seed_streams.json" (← seedStreams)
   writeVector dir "config_rules.json" (← configRules)
+  writeVector dir "physics_muon_flux.json" (← Phys.Vectors.muonFlux)
+  writeVector dir "physics_zenith_sampler.json" (← Phys.Vectors.zenithSampler)
+  writeVector dir "physics_muon_energy_loss.json" (← Phys.Vectors.energyLoss)
+  writeVector dir "physics_highland.json" (← Phys.Vectors.highlandVectors)
+  writeVector dir "physics_neutron_calibration.json" (← Phys.Vectors.neutronCalibration)
+  writeVector dir "physics_neutron_corrections.json" (← Phys.Vectors.neutronCorrections)
+  writeVector dir "physics_neutron_footprint.json" (← Phys.Vectors.neutronFootprint)
   return 0
