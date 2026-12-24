@@ -47,6 +47,13 @@ ros2 launch cosmic_bringup emulate_static_pods.launch.py scenario:=carry_and_pla
 ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true
 ```
 
+A deployment plan from `cosmic-plan` (T08) plays as a campaign:
+
+```bash
+(cd python && uv run cosmic-plan --scene ../scenes/slab_void/scene.usda --window-h 72 --capsules 2 --out ../plan.yaml)
+ros2 launch cosmic_bringup emulate_static_pods.launch.py plan:=$PWD/plan.yaml duration_s:=0
+```
+
 Inspect the topics with `ros2 topic list`, `ros2 topic echo /c01/cosmic/housekeeping`, or `ros2 bag info <bag>`. The launch arguments are listed in `ros2/cosmic_bringup/README.md`.
 
 ## 4. Docker
