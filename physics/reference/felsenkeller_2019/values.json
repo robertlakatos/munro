@@ -1,0 +1,21 @@
+{
+  "dataset": "felsenkeller_2019",
+  "provenance": "reference_data",
+  "citation": "F. Ludwig et al., 'The muon intensity in the Felsenkeller shallow underground laboratory', Astropart. Phys. 112 (2019) 24-34, doi:10.1016/j.astropartphys.2019.04.006, arXiv:1904.11501",
+  "tunnel_iv_effective_vertical_overburden_m_we": 138.0,
+  "tunnels_viii_ix_effective_vertical_overburden_m_we": 143.0,
+  "position_5": {
+    "tunnel": "IV",
+    "theta_of_maximum_deg": 0.0,
+    "theta_of_maximum_unc_deg": 5.0,
+    "maximum_intensity_m2_s_sr": 1.73,
+    "maximum_intensity_stat_unc_m2_s_sr": 0.02,
+    "integrated_intensity_m2_s": 4.6,
+    "integrated_intensity_unc_m2_s": 0.4
+  },
+  "angular_exponent_underground": 1.84,
+  "angular_exponent_underground_unc": 0.07,
+  "angular_exponent_surface": 2.12,
+  "angular_exponent_surface_unc": 0.07,
+  "range_energy_relation_used_by_the_authors": {"a_gev_per_m_we": 0.217, "b_per_m_we": 4.5e-4}
+}

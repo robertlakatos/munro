@@ -1,0 +1,21 @@
+{
+  "dataset": "koehli_2015_footprint",
+  "provenance": "reference_data",
+  "nature": "results of URANOS neutron transport simulations, not measurements",
+  "citation": "M. Koehli, M. Schroen, M. Zreda, U. Schmidt, P. Dietrich, S. Zacharias, 'Footprint characteristics revised for field-scale soil moisture monitoring with cosmic-ray neutrons', Water Resour. Res. 51 (2015) 5772-5790, doi:10.1002/2015WR017169, arXiv:1602.04469v1",
+  "stated_total_uncertainty_r86_fraction": [0.04, 0.06],
+  "r86": [
+    {"id": "dry_bare", "where": "Conclusions 1", "humidity_g_m3": 0.0, "soil_moisture_m3_m3": 0.0, "pressure_hpa": 1013.25, "vegetation_height_m": 0.0, "r86_m": 240.0, "note": "bare soil, purely dry conditions, sea level"},
+    {"id": "fig9", "where": "Fig. 9 caption", "humidity_g_m3": 5.0, "soil_moisture_m3_m3": 0.05, "pressure_hpa": 1013.25, "vegetation_height_m": 0.0, "r86_m": 210.0, "note": "approximately"},
+    {"id": "transect_range", "where": "Sect. 4.6", "humidity_g_m3": 10.0, "soil_moisture_m3_m3_range": [0.01, 0.30], "pressure_hpa": 1013.25, "vegetation_height_m": 0.0, "r86_m_range": [168.0, 220.0], "note": "coastal transect simulation"}
+  ],
+  "humidity_sensitivity": {"where": "Sect. 4.1", "decrease_m": 10.0, "per_humidity_change_g_m3": [4.0, 6.0]},
+  "pressure_effect": {"where": "Sect. 4.3", "pressure_hpa": 800.0, "reference_pressure_hpa": 1013.25, "r86_increase_fraction": 0.20, "note": "approximately, at about 2000 m altitude"},
+  "vegetation_effect": {"where": "Sect. 4.3", "vegetation_height_m": 2.0, "r86_reduction_fraction": 0.20, "note": "approximately, crops in dry soils"},
+  "d86": [
+    {"id": "dry_below_sensor", "where": "Sect. 4.4", "soil_moisture_m3_m3": 0.01, "distance_m": 0.0, "d86_cm": 83.0},
+    {"id": "dry_300m", "where": "Sect. 4.4", "soil_moisture_m3_m3": 0.01, "distance_m": 300.0, "d86_cm": 46.0},
+    {"id": "wet_below_sensor", "where": "Sect. 4.4 / abstract", "soil_moisture_m3_m3": null, "distance_m": 0.0, "d86_cm": 15.0, "note": "'wet soil'; the moisture is not stated"}
+  ],
+  "d86_bulk_density_g_cm3": null
+}
