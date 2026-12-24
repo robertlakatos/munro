@@ -20,13 +20,17 @@ Record ids: ``MuonEvent.event_id`` and ``NeutronPulse.pulse_id`` count from 0 pe
 A ``MuonTruth`` of a muon that gave no event (absorbed, or no 3-plane coincidence after scattering
 and thresholds) carries ``TRUTH_ONLY_ID_BASE`` plus its own counter, so truth never leaks into the
 gaps of the event stream (QUESTIONS.md Q33).
+
+A consumer that never reads truth can switch it off (``truth=False``), and the capsules can be split over
+several emulators (``active``): every capsule has its own random streams and every pod's geometry stays
+in the scene, so a capsule's records do not depend on which emulator produces them (T14).
 """
 
 from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Final
@@ -105,6 +109,8 @@ class Emulator:
         pod_prims: Sequence[GeometryPrim] = (),
         raster: MoistureRaster | None = None,
         backend: Backend | None = None,
+        active: Collection[str] | None = None,
+        truth: bool = True,
     ) -> None:
         """Prepare the static scene, the muon source and one set of random streams per capsule.
 
@@ -117,9 +123,12 @@ class Emulator:
             raster: the soil-moisture raster of the terrain, if any.
             backend: where the ray queries, bar crossings, muon sampling and hit generation run
                 (T09); the CPU reference by default.
+            active: the capsules whose records this emulator produces; all by default. Every capsule
+                still needs a pose in :meth:`step`, because every pod shadows muons.
+            truth: produce the ``sim/truth`` records; switch off when nothing reads them.
 
         Raises:
-            ValueError: if the muon generator is unknown.
+            ValueError: if the muon generator is unknown or ``active`` names an unknown capsule.
         """
         if config.cosmic_ray.muon_generator not in MUON_GENERATORS:
             raise ValueError(f"unknown muon_generator {config.cosmic_ray.muon_generator!r}; allowed {MUON_GENERATORS}")
@@ -167,6 +176,11 @@ class Emulator:
             )
             for capsule_id in config.capsule_ids
         }
+        unknown_active = sorted(set(active or ()) - set(self.capsules))
+        if unknown_active:
+            raise ValueError(f"active capsules {unknown_active} are not in the environment file")
+        self.active: tuple[str, ...] = tuple(c for c in self.capsules if active is None or c in active)
+        self.truth = truth
         self.start_ns: int | None = None
         self.previous_ns: int | None = None
         self.next_housekeeping_ns = 0
@@ -253,8 +267,8 @@ class Emulator:
         publish_slow = stamp_ns >= self.next_housekeeping_ns
         scene = self._ray_scene(poses, motion)
         messages: list[records.Message] = []
-        for capsule_id, state in self.capsules.items():
-            pose = poses[capsule_id]
+        for capsule_id in self.active:
+            state, pose = self.capsules[capsule_id], poses[capsule_id]
             messages += self._muons(
                 state, pose, scene, stamp_ns=stamp_ns, exposure_from=exposure_from, exposure_to=exposure_to
             )
@@ -370,9 +384,13 @@ class Emulator:
                         records.MuonEvent(header, event_id, int(times[index]), hits),
                     )
                 )
-            else:
+            elif self.truth:
                 event_id = state.next_truth_only_id
                 state.next_truth_only_id += 1
+            else:
+                continue  # neither an event nor truth to publish
+            if not self.truth:
+                continue
             truths.append(
                 records.Message(
                     records.topic(state.capsule_id, records.MUON_TRUTH),
@@ -564,7 +582,7 @@ class Emulator:
             neutron_rate_hz=neutron_rate,
         )
         messages = [records.Message(records.topic(state.capsule_id, records.HOUSEKEEPING), housekeeping)]
-        if neutron_state is not None:
+        if neutron_state is not None and self.truth:
             truth = records.NeutronTruth(
                 header=records.Header(stamp_ns, records.TRUTH_FRAME),
                 expected_rate_hz=neutron_state.expected_rate_hz,
