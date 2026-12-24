@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cosmic_emulator_node</name>
+  <version>0.1.0</version>
+  <description>
+    ROS 2 wrapper of the Munro detector emulator (python/cosmic_emulator): reads /clock and /tf, loads the
+    USD scene and publishes the raw detector topics of every pod (spec section 5, ADR-0001, ADR-0003).
+    The pure Python packages cosmic_core, cosmic_scene and cosmic_emulator are installed into a virtual
+    environment with system site packages (see the package README).
+  </description>
+  <maintainer email="maintainer@example.com">TBD</maintainer>
+  <license>TBD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>builtin_interfaces</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>cosmic_sensor_msgs</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

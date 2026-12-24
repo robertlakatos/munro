@@ -1,0 +1,17 @@
+# scenes/slab_void: c01 is already deployed; the carrier brings c02 on its deck from 5 m west of the
+# slab, turns towards the slab, and places it on the ground at (1, 0). The deck height of 0.40 m is a
+# placeholder until the robot team gives the carrier geometry (spec appendix, open items).
+clock_period_s: 0.01
+duration_s: 0.0
+capsules:
+  c01:
+    static: true
+    waypoints:
+      - {time_s: 0.0, position_m: [0.0, 0.0, 0.0]}
+  c02:
+    waypoints:
+      - {time_s: 0.0, position_m: [-5.0, -2.0, 0.40], yaw_deg: 90.0}
+      - {time_s: 4.0, position_m: [-5.0, 0.0, 0.40], yaw_deg: 90.0}
+      - {time_s: 6.0, position_m: [-5.0, 0.0, 0.40], yaw_deg: 0.0}
+      - {time_s: 16.0, position_m: [1.0, 0.0, 0.40], yaw_deg: 0.0}
+      - {time_s: 20.0, position_m: [1.0, 0.0, 0.0], yaw_deg: 0.0}

@@ -1,0 +1,15 @@
+# scenes/soil_patchy: the carrier drives one pod on its deck at 1 m/s across the field, from the drier
+# west half (0.10 m3/m3) into the moist east half (0.30 m3/m3), turns on the spot and drives back 20 m
+# further north. The deck height of 0.40 m is a placeholder (spec appendix, open items); the neutron module is
+# then 0.526 m above the ground, inside the 0.1-1.5 m range of the neutron model.
+clock_period_s: 0.01
+duration_s: 0.0
+capsules:
+  c01:
+    waypoints:
+      - {time_s: 0.0, position_m: [-60.0, -10.0, 0.40], yaw_deg: 0.0}
+      - {time_s: 120.0, position_m: [60.0, -10.0, 0.40], yaw_deg: 0.0}
+      - {time_s: 126.0, position_m: [60.0, -10.0, 0.40], yaw_deg: 90.0}
+      - {time_s: 146.0, position_m: [60.0, 10.0, 0.40], yaw_deg: 90.0}
+      - {time_s: 152.0, position_m: [60.0, 10.0, 0.40], yaw_deg: 180.0}
+      - {time_s: 272.0, position_m: [-60.0, 10.0, 0.40], yaw_deg: 180.0}

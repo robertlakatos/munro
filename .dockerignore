@@ -1,0 +1,15 @@
+# Build context of the Dockerfile: only what the image needs.
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+.git
+formal
+bags
+build
+install
+log
+tables
+.pdg-cache

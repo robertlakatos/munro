@@ -1,0 +1,6 @@
+# Constraints for installing python/cosmic_* into the ROS 2 Jazzy virtual environment
+# (python3 -m venv --system-site-packages; CLAUDE.md section 6, QUESTIONS.md Q35).
+# The message packages of Jazzy are compiled against the system NumPy 1.26: NumPy 2 must not shadow it.
+numpy<2
+# pyarrow 26 and later require NumPy 2.
+pyarrow<26

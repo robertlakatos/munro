@@ -1,0 +1,9 @@
+# docker compose run --rm demo                 # 60 s of the static-pods demo, bag written to ./bags
+# docker compose run --rm demo ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true
+services:
+  demo:
+    build: .
+    image: munro-emulator:dev
+    volumes:
+      - ./bags:/bags
+    shm_size: 512m
