@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Munro story demo</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {"imports": {"three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/"}}
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">Munro <span data-i18n="subtitle">muon and neutron site survey</span></div>
+    <div class="clock">
+      <div><span data-i18n="realTime">Real time elapsed</span> <strong id="real-time">0 d 00:00</strong></div>
+      <div class="muted"><span data-i18n="playback">Playback</span> <span id="speed-label">1 s = 1 h</span></div>
+    </div>
+    <div class="header-tools">
+      <button id="lang" title="Language">HU</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" id="world-panel">
+      <div class="panel-title"><span data-i18n="worldTitle">Real world</span>
+        <span class="muted" data-i18n="worldHint">what you would see on site: defects and soil moisture are hidden</span></div>
+      <div class="viewport" id="world"></div>
+      <div class="banner" id="narration"></div>
+      <div class="badge" id="neutron-note" data-i18n="neutronNote">Neutron paths are illustrative; their number follows the measured rate.</div>
+    </section>
+    <section class="panel" id="munro-panel">
+      <div class="panel-title"><span data-i18n="munroTitle">What Munro sees</span>
+        <span class="muted" id="mode-hint" data-i18n="munroHint">maps reconstructed from the raw detector data only</span></div>
+      <div class="viewport" id="munro"></div>
+      <div class="legend" id="legend"></div>
+      <div class="scoreboard" id="scoreboard"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="transport">
+      <button id="play" class="primary" title="Play / pause">❚❚</button>
+      <select id="speed" title="Playback speed">
+        <option value="auto" data-i18n="speedAuto">Auto speed</option>
+        <option value="1">1 s = 1 s</option>
+        <option value="60">1 s = 1 min</option>
+        <option value="600">1 s = 10 min</option>
+        <option value="3600">1 s = 1 h</option>
+        <option value="21600">1 s = 6 h</option>
+        <option value="86400">1 s = 1 day</option>
+      </select>
+      <canvas id="timeline" title="Click or drag to jump"></canvas>
+      <span id="progress" class="muted"></span>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="show-muons" checked> <span data-i18n="muons">Muons</span></label>
+      <label><input type="checkbox" id="show-neutrons" checked> <span data-i18n="neutrons">Neutrons</span></label>
+      <label class="slider"><span data-i18n="maxParticles">Max per second</span>
+        <input type="range" id="max-particles" min="5" max="400" step="5" value="60"><span id="max-label">60</span></label>
+      <span class="sep"></span>
+      <label><input type="checkbox" id="layer-0" checked> <span data-i18n="layerDeck">Bridge deck</span></label>
+      <label><input type="checkbox" id="layer-1" checked> <span data-i18n="layerRoof">Garage roof</span></label>
+      <label><input type="checkbox" id="layer-moisture" checked> <span data-i18n="layerMoisture">Soil moisture</span></label>
+      <span class="sep"></span>
+      <div class="segmented" id="mode">
+        <button data-mode="recon" class="active" data-i18n="modeRecon">Munro's map</button>
+        <button data-mode="gold" data-i18n="modeGold">Gold (truth)</button>
+      </div>
+      <label><input type="checkbox" id="show-outlines"> <span data-i18n="outlines">Truth outlines</span></label>
+      <span class="sep"></span>
+      <div class="segmented" id="camera">
+        <button data-camera="structures" class="active" data-i18n="camStructures">Bridge &amp; garage</button>
+        <button data-camera="park" data-i18n="camPark">Park</button>
+        <button data-camera="follow" data-i18n="camFollow">Follow robot</button>
+      </div>
+    </div>
+  </footer>
+  <div id="loading"><div data-i18n="loading">Loading the recorded mission…</div></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

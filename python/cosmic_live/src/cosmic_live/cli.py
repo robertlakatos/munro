@@ -50,6 +50,7 @@ STATIC_PERIOD_S: Final = 3.0
 #: Longest wall-clock sleep while waiting for the pacing clock or Ctrl+C.
 IDLE_SLEEP_S: Final = 0.05
 NS_PER_S: Final = 1_000_000_000
+STORY: Final = "story"
 
 
 def find_root(start: Path) -> Path:
@@ -65,7 +66,11 @@ def find_root(start: Path) -> Path:
 def build_parser() -> argparse.ArgumentParser:
     """Return the argument parser."""
     parser = argparse.ArgumentParser(prog="cosmic-live", description="Munro live mapping demo for Foxglove.")
-    parser.add_argument("demo", choices=sorted(presets.PRESETS), help="imaging (slab with a void) or field (moisture)")
+    parser.add_argument(
+        "demo",
+        choices=[*sorted(presets.PRESETS), STORY],
+        help="imaging (slab with a void), field (moisture) or story (browser demo: cosmic-live story --help)",
+    )
     parser.add_argument("--root", type=Path, help="repository root with scenes/ and tables/ (default: found)")
     parser.add_argument("--speed", type=float, default=0.0, help="simulated s per wall-clock s; 0: as fast as possible")
     parser.add_argument("--duration-s", type=float, help="stop after this much simulation time")
@@ -202,8 +207,13 @@ def play(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run a demo; return the exit code."""
-    args = build_parser().parse_args(argv)
+    """Run a demo; return the exit code. ``story`` hands over to :mod:`cosmic_live.story.server` (T14)."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == [STORY]:
+        from cosmic_live.story import server as story_server  # noqa: PLC0415 - only the story needs it
+
+        return story_server.main(arguments[1:])
+    args = build_parser().parse_args(arguments)
     logging.basicConfig(level=args.log_level, format="%(levelname)s %(name)s: %(message)s")
     root = args.root or find_root(Path.cwd())
     try:
