@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cosmic_pose_scripts</name>
+  <version>0.1.0</version>
+  <description>
+    Scripted pod poses for tests without Isaac Sim: publishes /clock and the pod poses
+    map -> &lt;p&gt;capsule_footprint on /tf and /tf_static from YAML scenarios (spec section 3, ADR-0003).
+  </description>
+  <maintainer email="maintainer@example.com">TBD</maintainer>
+  <license>TBD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

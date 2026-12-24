@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cosmic_bringup</name>
+  <version>0.1.0</version>
+  <description>
+    Launch files of the Munro emulator without Isaac Sim: scripted poses, the emulator node and an
+    optional rosbag2 (MCAP) recording; launch tests of the end-to-end run (T07).
+  </description>
+  <maintainer email="maintainer@example.com">TBD</maintainer>
+  <license>TBD</license>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>ros2bag</exec_depend>
+  <exec_depend>rosbag2_storage_mcap</exec_depend>
+  <exec_depend>cosmic_emulator_node</exec_depend>
+  <exec_depend>cosmic_pose_scripts</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>rosbag2_py</test_depend>
+  <test_depend>rosidl_runtime_py</test_depend>
+  <test_depend>ros2topic</test_depend>
+  <test_depend>cosmic_sensor_msgs</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

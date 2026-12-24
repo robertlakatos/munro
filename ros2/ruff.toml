@@ -1,0 +1,15 @@
+# Lint rules of the ROS 2 Python packages: those of the pure packages (python/pyproject.toml).
+extend = "../python/pyproject.toml"
+src = ["cosmic_emulator_node", "cosmic_pose_scripts", "cosmic_bringup"]
+
+[lint.per-file-ignores]
+"*/test/*" = ["S101", "PLR2004", "D100", "D103", "D104"]
+"*/launch/*" = ["D100", "D103"]
+"*/setup.py" = ["D100"]
+
+[lint.isort]
+known-first-party = [
+    "cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_emulator_node", "cosmic_pose_scripts", "cosmic_bringup",
+]
+# cosmic_bringup/launch/ holds launch files, not the launch package.
+known-third-party = ["launch", "launch_ros"]

@@ -1,0 +1,13 @@
+# Two pods deployed under the slab of scenes/slab_void (suggested positions of scenes/README.md).
+# Both stand still on the ground, so their poses go out once on /tf_static.
+clock_period_s: 0.01
+duration_s: 0.0
+capsules:
+  c01:
+    static: true
+    waypoints:
+      - {time_s: 0.0, position_m: [0.0, 0.0, 0.0]}
+  c02:
+    static: true
+    waypoints:
+      - {time_s: 0.0, position_m: [1.0, 0.0, 0.0]}

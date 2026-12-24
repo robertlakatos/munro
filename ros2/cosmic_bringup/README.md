@@ -1,0 +1,51 @@
+# cosmic_bringup
+
+Launch files for an end-to-end run without Isaac Sim. Each one starts:
+- `pose_player`, which provides `/clock` and the pod poses;
+- `cosmic_emulator_node`;
+- optionally a rosbag2 recording in MCAP format (spec section 5).
+
+The run ends when the scenario ends.
+
+```bash
+export MUNRO_ROOT=/path/to/munro      # scenes/ and tables/ are found here (or pass munro_root:=...)
+ros2 launch cosmic_bringup emulate_static_pods.launch.py record:=true duration_s:=60
+ros2 launch cosmic_bringup emulate_static_pods.launch.py scenario:=carry_and_place.yaml duration_s:=30
+ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true bag:=field_drive
+```
+
+| Launch file | Scene | Default scenario |
+| --- | --- | --- |
+| `emulate_static_pods.launch.py` | `scenes/slab_void` | `static_pods.yaml` (runs until stopped) |
+| `emulate_field_drive.launch.py` | `scenes/soil_patchy` | `field_drive.yaml` (272 s) |
+
+## Arguments
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `munro_root` | `$MUNRO_ROOT` or the current directory | Base of the scene, the environment file and the tables |
+| `scene` | per launch file | USD scene |
+| `environment_file` | `""` | Environment file instead of the scene's |
+| `tables_root` | `tables` | Base of relative table paths |
+| `scenario` | per launch file | File in `cosmic_pose_scripts/scenarios`, or an absolute path |
+| `capsule_ids` | `""` | Subset of the pods |
+| `duration_s` | per launch file | Simulated duration; `0` runs until stopped |
+| `real_time_factor` | `1.0` | Simulation seconds per wall-clock second |
+| `step_period_s` | `0.1` | Emulator step |
+| `start_delay_s` | `1.0` | Wall-clock wait before the clock starts |
+| `linger_s` | `3.0` | Wall-clock wait after the end |
+| `record` | `false` | Record every topic, including `/tf`, `/tf_static` and `/clock`, with rosbag2 (MCAP, `--use-sim-time`) |
+| `bag` | `""` | Bag directory; by default `rosbag2_<date>` in the current directory |
+| `log_level` | `info` | ROS log level |
+
+The clock starts only when the emulator's publishers exist and the recorder subscribes to `/clock`. Every run is therefore recorded from simulation time 0, so two runs with the same seed record identical message streams.
+
+## Launch test
+
+`test/test_emulation_launch.py` runs `carry_and_place.yaml` on `slab_void` twice, for 30 s of simulation time each, and checks:
+- the topic list against the spec;
+- types, frame ids and message counts;
+- that truth exists only under `sim/truth`;
+- that both bags hold identical messages.
+
+The best-effort IMU topic is compared by content only. CI sets `MUNRO_REQUIRE_TABLES=1`, so missing tables fail the test instead of skipping it.
