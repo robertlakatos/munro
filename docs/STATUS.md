@@ -17,7 +17,7 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | T09 | Fast backend (NVIDIA Warp) with equivalence tests | [#9](https://github.com/robertlakatos/munro/issues/9) | Done | [#22](https://github.com/robertlakatos/munro/pull/22) |
 | T10 | Reference data and validation (no Geant4) | [#10](https://github.com/robertlakatos/munro/issues/10) | Done | [#23](https://github.com/robertlakatos/munro/pull/23) |
 | T11 | Isaac Sim extension | [#11](https://github.com/robertlakatos/munro/issues/11) | Todo | |
-| T12 | Viewer, Isaac Sim quick-start and release 1.0 | [#12](https://github.com/robertlakatos/munro/issues/12) | In review (part; see below) | |
+| T12 | Viewer, Isaac Sim quick-start and release 1.0 | [#12](https://github.com/robertlakatos/munro/issues/12) | In review (part; see below) | [#24](https://github.com/robertlakatos/munro/pull/24) |
 
 Suggested order: T00 → T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08 → T09 → T10 → T11 → T12.
 Order chosen by the user after T10 (2026-12-24): T12 → T13 (live mapping demo) → human validation → T11.
