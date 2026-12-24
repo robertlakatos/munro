@@ -263,6 +263,7 @@ Add one entry per question. The user answers here or in the linked issue.
   - work runs on fixed grids of simulation time;
   - poses come from `/tf` at exactly those times;
   - the clock starts only after three things are true: the emulator's publishers exist, the emulator subscribes to `/clock`, and the recorder subscribes to every pod topic. The recorder runs without `--use-sim-time`, because with it rosbag2 subscribes only after the first non-zero `/clock`.
+  - `/tf` is reliable with `KEEP_ALL` on the player and in the emulator: a lost pose sample would make tf2 interpolate between its neighbours, and the poses, and with them the events, would differ between runs.
 - Temporary choice in code: (a) (`cosmic_bringup/test/test_emulation_launch.py`).
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
 

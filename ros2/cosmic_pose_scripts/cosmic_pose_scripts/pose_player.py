@@ -86,7 +86,11 @@ class PosePlayer(Node):
             history=HistoryPolicy.KEEP_LAST, depth=CLOCK_DEPTH, reliability=ReliabilityPolicy.RELIABLE
         )
         self.clock_publisher = self.create_publisher(Clock, "/clock", clock_qos)
-        self.tf_broadcaster = TransformBroadcaster(self)
+        # Keep every sample until the emulator has it: a slow emulator then slows the player down
+        # instead of losing poses (QUESTIONS.md Q37).
+        self.tf_broadcaster = TransformBroadcaster(
+            self, qos=QoSProfile(history=HistoryPolicy.KEEP_ALL, reliability=ReliabilityPolicy.RELIABLE)
+        )
         self.static_broadcaster = StaticTransformBroadcaster(self)
         static = [
             transform(capsule_id, script.trajectory.at(0), 0)

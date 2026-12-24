@@ -46,6 +46,10 @@ EXIT_ERROR: Final = 1
 STEP: Final = "step"
 IMU: Final = "imu"
 CLOCK_DEPTH: Final = 100
+#: /tf without loss while a step runs (the default keeps only the last 100 samples).
+TF_QOS: Final = QoSProfile(
+    history=HistoryPolicy.KEEP_ALL, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.VOLATILE
+)
 #: Wall-clock period of the retry of waiting work (the simulation clock may have stopped).
 DRAIN_PERIOD_S: Final = 0.05
 WAIT_WARNING_PERIOD_S: Final = 5.0
@@ -126,7 +130,9 @@ class EmulatorNode(Node):
         self._pending: deque[tuple[int, str]] = deque()
         self._last_clock_ns: int | None = None
         self._tf_buffer = Buffer(cache_time=Duration(seconds=tf_cache_s))
-        self._tf_listener = TransformListener(self._tf_buffer, self)
+        # Every pose sample must reach the buffer: a lost sample makes tf2 interpolate between its
+        # neighbours, and the run would no longer be reproducible (QUESTIONS.md Q37).
+        self._tf_listener = TransformListener(self._tf_buffer, self, qos=TF_QOS)
         if publish_pod_frames:
             self._static_broadcaster = StaticTransformBroadcaster(self)
             self._static_broadcaster.sendTransform(self._pod_frames())
