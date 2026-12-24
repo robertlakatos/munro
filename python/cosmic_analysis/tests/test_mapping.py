@@ -13,6 +13,7 @@ from cosmic_analysis.mapping import (
     GridSpec,
     MoistureMapper,
     SoilCalibration,
+    StructureSurvey,
     uniform_residual,
 )
 from cosmic_analysis.telescope import MAX_OFFSET, OFFSETS, SEPARATION_M, TransmissionHistogram
@@ -100,6 +101,13 @@ def _uniform_histogram(
     return histogram
 
 
+def _wide_slab(height_m: float, half_width_m: float = 50.0, thickness_m: float = 0.2) -> StructureSurvey:
+    half = thickness_m / 2.0
+    return StructureSurvey(
+        (-half_width_m, -half_width_m, height_m - half), (half_width_m, half_width_m, height_m + half)
+    )
+
+
 def test_uniform_residual_flags_only_the_excess() -> None:
     histogram = _uniform_histogram(1e6, 0.9, excess={(3, 2): 0.10})
     part = uniform_residual(histogram, min_expected=20.0)
@@ -116,7 +124,7 @@ def test_back_projection_places_the_excess_above_its_direction() -> None:
     grid = GridSpec.around((-3.0, 3.0), (-3.0, 3.0), 0.05)
     histogram = _uniform_histogram(1e6, 0.9, excess={cell: 0.2})
     for yaw_deg in (0.0, 90.0):
-        mapper = DensityMapper(grid, structure_height_m=height_m, min_expected=20.0)
+        mapper = DensityMapper(grid, _wide_slab(height_m), min_expected=20.0)
         assert mapper.add((0.0, 0.0, 0.0), math.radians(yaw_deg), histogram)
         values, weight = mapper.relative_map()
         peak = np.unravel_index(int(np.nanargmax(np.where(weight > 0, values, -np.inf))), values.shape)
@@ -131,7 +139,7 @@ def test_back_projection_places_the_excess_above_its_direction() -> None:
 
 def test_density_mapper_skips_short_and_impossible_positions() -> None:
     grid = GridSpec.around((-3.0, 3.0), (-3.0, 3.0), 0.1)
-    mapper = DensityMapper(grid, structure_height_m=2.0, min_expected=20.0)
+    mapper = DensityMapper(grid, _wide_slab(2.0), min_expected=20.0)
     short = _uniform_histogram(MIN_POSITION_EXPOSURE_S / 2.0, 0.9, excess={})
     assert not mapper.add((0.0, 0.0, 0.0), 0.0, short)
     above = _uniform_histogram(1e6, 0.9, excess={})
@@ -142,3 +150,24 @@ def test_density_mapper_skips_short_and_impossible_positions() -> None:
     sums, weights = mapper.project((0.0, 0.0, 0.0), 0.0, above)
     combined, _ = mapper.relative_map((sums, weights))
     assert np.nanmax(np.abs(combined)) < 0.005
+
+
+def test_rays_leaving_the_structure_sideways_are_ignored() -> None:
+    """Near an edge, open sky beside the structure must neither distort the fit nor enter the map."""
+    slab = StructureSurvey((-1.0, -5.0, 1.9), (0.5, 5.0, 2.1))
+    assert slab.height_m == pytest.approx(2.0)
+    # Cells looking towards +X beyond the edge see open sky: transmission 1 instead of 0.9.
+    histogram = _uniform_histogram(1e6, 0.9, excess={(i, j): 0.111 for i in range(3, 13) for j in range(-12, 13)})
+    grid = GridSpec.around((-3.0, 3.0), (-3.0, 3.0), 0.05)
+    mapper = DensityMapper(grid, slab, min_expected=20.0)
+    assert mapper.add((0.0, 0.0, 0.0), 0.0, histogram)
+    values, weight = mapper.relative_map()
+    xs, _ = grid.centres()
+    assert not np.any(weight[xs > slab.high_m[0]] > 0.0)
+    assert np.nanmax(np.abs(values)) < 0.005
+    # A telescope beside the structure still sees it through the oblique cells that cross it whole.
+    beside = DensityMapper(grid, slab, min_expected=20.0)
+    assert beside.add((1.0, 0.0, 0.0), 0.0, _uniform_histogram(1e6, 0.9, excess={}))
+    _, weight_beside = beside.relative_map()
+    assert np.any(weight_beside > 0.0)
+    assert not np.any(weight_beside[xs > slab.high_m[0]] > 0.0)

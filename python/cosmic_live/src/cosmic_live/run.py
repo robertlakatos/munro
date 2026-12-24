@@ -72,8 +72,8 @@ class LiveRun:
         )
         self.viewer = Viewer(config.capsule_ids, expected)
         self.density = (
-            DensityMapper(self.demo.density_grid, self.demo.structure_height_m, self.viewer.min_expected)
-            if self.demo.density_grid is not None
+            DensityMapper(self.demo.density_grid, self.demo.structure, self.viewer.min_expected)
+            if self.demo.density_grid is not None and self.demo.structure is not None
             else None
         )
         self.moisture = (

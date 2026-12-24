@@ -2,7 +2,8 @@
 
 Neither mapper reads simulation truth (CLAUDE.md section 5 rule 8). Their inputs are what an onboard
 system has: the raw counts with their exposure, the housekeeping, the pod poses, the model inputs of the
-environment file and site calibration data (soil bulk density and lattice water, structure height).
+environment file and site calibration data (soil bulk density and lattice water, the outer box of the
+imaged structure).
 
 **Soil moisture** (``docs/physics_models.md`` §4). Every housekeeping interval of a pod gives a neutron
 count and an exposure at a module position. Its count is divided by the correction factors of §4.4 and the
@@ -14,10 +15,12 @@ moisture of the map's estimate at the module (iterated as the forward model iter
 
 **Relative density** (T12 telescope). At each measurement position the transmission of every valid cell is
 compared with a smooth model of a horizontally uniform overburden, ln T = a + b (sec θ − 1), fitted by
-weighted least squares over the cells of that position. The residual T / T_fit − 1 is back-projected along
-the cell's direction onto a horizontal plane at the structure height and accumulated with the expected
-counts as weight. A void shows up as a positive patch: more muons than a uniform overburden would let
-through. Approximations: QUESTIONS.md Q50 and Q52.
+weighted least squares over the cells of that position. Only cells whose direction crosses the whole
+structure (its bottom and top faces inside the surveyed outline) take part: a ray that leaves the structure
+sideways sees open sky, which the uniform model cannot describe. The residual T / T_fit − 1 is
+back-projected along the cell's direction onto a horizontal plane in the middle of the structure and
+accumulated with the expected counts as weight. A void shows up as a positive patch: more muons than a
+uniform overburden would let through. Approximations: QUESTIONS.md Q50 and Q52.
 """
 
 from __future__ import annotations
@@ -55,7 +58,7 @@ FOOTPRINT_START_M3_M3: Final = 0.2
 RELATIVE_RATE_MARGIN: Final = 1e-6
 #: Minimum number of valid cells for the uniform-overburden fit of a position.
 MIN_FIT_CELLS: Final = 3
-# QUESTION(Q52): uniform-overburden fit and back-projection at the surveyed structure height.
+# QUESTION(Q52): uniform-overburden fit over the rays through the surveyed structure box; back-projection.
 #: Exposure below which a pose is not a measurement position (e.g. a pod moving on the carrier): one hour.
 MIN_POSITION_EXPOSURE_S: Final = 3600.0
 
@@ -201,6 +204,23 @@ class MoistureMapper:
 
 
 @dataclass(frozen=True, slots=True)
+class StructureSurvey:
+    """Outer box of the imaged structure from the site survey: its outline, bottom and top, never its interior."""
+
+    low_m: tuple[float, float, float]
+    high_m: tuple[float, float, float]
+
+    @property
+    def height_m(self) -> float:
+        """Height of the back-projection plane: the middle of the structure."""
+        return (self.low_m[2] + self.high_m[2]) / 2.0
+
+    def contains_xy(self, x: FloatArray, y: FloatArray) -> npt.NDArray[np.bool_]:
+        """Whether each point lies inside the outline."""
+        return (x >= self.low_m[0]) & (x <= self.high_m[0]) & (y >= self.low_m[1]) & (y <= self.high_m[1])
+
+
+@dataclass(frozen=True, slots=True)
 class PositionResidual:
     """Back-projection inputs of one measurement position."""
 
@@ -215,11 +235,18 @@ def _offset_grid() -> tuple[FloatArray, FloatArray]:
     return di, dj
 
 
-def uniform_residual(histogram: TransmissionHistogram, min_expected: float) -> PositionResidual:
-    """Residual of each cell against the fitted uniform overburden ln T = a + b (sec θ − 1)."""
+def uniform_residual(
+    histogram: TransmissionHistogram, min_expected: float, through: npt.NDArray[np.bool_] | None = None
+) -> PositionResidual:
+    """Residual of each cell against the fitted uniform overburden ln T = a + b (sec θ − 1).
+
+    ``through`` limits the fit to the cells whose direction crosses the whole structure (default: all).
+    """
     ratio, _, valid = histogram.transmission(min_expected)
     expected = histogram.expected_rate_hz * histogram.exposure_s
     usable = valid & (histogram.counts > 0)
+    if through is not None:
+        usable &= through
     residual = np.zeros((OFFSETS, OFFSETS))
     if int(usable.sum()) < MIN_FIT_CELLS:
         return PositionResidual(residual, np.zeros_like(residual), np.zeros_like(usable))
@@ -240,7 +267,7 @@ class DensityMapper:
     """Back-projected muon transmission residuals of all measurement positions on one plane."""
 
     grid: GridSpec
-    structure_height_m: float
+    structure: StructureSurvey
     min_expected: float
     min_exposure_s: float = MIN_POSITION_EXPOSURE_S
     weighted_residual: FloatArray = field(init=False)
@@ -256,19 +283,28 @@ class DensityMapper:
         self, telescope_xyz_m: tuple[float, float, float], yaw_rad: float, histogram: TransmissionHistogram
     ) -> tuple[FloatArray, FloatArray]:
         """(weighted residual, weight) of one position on the grid, without adding it."""
-        part = uniform_residual(histogram, self.min_expected)
         sums = np.zeros((self.grid.nx, self.grid.ny))
         weights = np.zeros((self.grid.nx, self.grid.ny))
-        height_m = self.structure_height_m - telescope_xyz_m[2]
-        if height_m <= 0.0 or not part.valid.any():
+        x0, y0, z0 = telescope_xyz_m
+        bottom_m = self.structure.low_m[2] - z0
+        if bottom_m <= 0.0:
             return sums, weights
         di, dj = _offset_grid()
         # Δi > 0: the muon came from the +X side of the pod, so the point it crossed lies at +X.
-        u = di[part.valid] * BAR_WIDTH_M / SEPARATION_M * height_m
-        v = dj[part.valid] * BAR_WIDTH_M / SEPARATION_M * height_m
+        slope_u = di * BAR_WIDTH_M / SEPARATION_M
+        slope_v = dj * BAR_WIDTH_M / SEPARATION_M
         cos_yaw, sin_yaw = math.cos(yaw_rad), math.sin(yaw_rad)
-        x = telescope_xyz_m[0] + cos_yaw * u - sin_yaw * v
-        y = telescope_xyz_m[1] + sin_yaw * u + cos_yaw * v
+        slope_x = cos_yaw * slope_u - sin_yaw * slope_v
+        slope_y = sin_yaw * slope_u + cos_yaw * slope_v
+        top_m = self.structure.high_m[2] - z0
+        through = self.structure.contains_xy(x0 + slope_x * bottom_m, y0 + slope_y * bottom_m)
+        through &= self.structure.contains_xy(x0 + slope_x * top_m, y0 + slope_y * top_m)
+        part = uniform_residual(histogram, self.min_expected, through)
+        if not part.valid.any():
+            return sums, weights
+        height_m = self.structure.height_m - z0
+        x = x0 + slope_x[part.valid] * height_m
+        y = y0 + slope_y[part.valid] * height_m
         _splat(self.grid, x, y, part.residual[part.valid] * part.weight[part.valid], sums)
         _splat(self.grid, x, y, part.weight[part.valid], weights)
         return sums, weights

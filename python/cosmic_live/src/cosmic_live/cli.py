@@ -125,12 +125,12 @@ class Output:
         """Maps, heat maps, summaries, rates and the status line."""
         run, time_ns, publisher = self.run, self.run.time_ns, self.publisher
         density = run.density_map()
-        if density is not None and run.demo.density_grid is not None:
+        if density is not None and run.demo.density_grid is not None and run.demo.structure is not None:
             values, weight = density
             grid = grid_message(
                 run.demo.density_grid,
                 {"excess": values, "weight": weight},
-                z_m=run.demo.structure_height_m,
+                z_m=run.demo.structure.height_m,
                 time_ns=time_ns,
             )
             publisher.muon_map.log(grid, log_time=time_ns)

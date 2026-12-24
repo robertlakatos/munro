@@ -16,12 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from cosmic_analysis.mapping import GridSpec, SoilCalibration
+from cosmic_analysis.mapping import GridSpec, SoilCalibration, StructureSurvey
 from cosmic_emulator.loader import Inputs, load_inputs
 from cosmic_emulator.poses import Pose, Trajectory
 from cosmic_emulator.scenario import CapsuleScript, Scenario, scenario_from_document, yaw_pose
 from cosmic_planner import campaign
 from cosmic_planner.cli import main as plan_main
+from cosmic_planner.coverage import site_from_scene
 from cosmic_planner.plan_io import read_plan
 
 NS_PER_S: Final = 1_000_000_000
@@ -43,9 +44,6 @@ IMAGING_PLAN_ARGS: Final = (
     "--window-h", "10", "--measure-h", "1", "--capsules", "2", "--theta-max-deg", "40", "--fold", "2",
     "--spacing-m", "0.5",
 )  # fmt: skip
-#: Height of the plane the muon map is drawn on: the middle of the 0.40 m slab at 2.6 m (scenes/README.md),
-#: what a site survey of the structure gives.
-IMAGING_STRUCTURE_HEIGHT_M: Final = 2.8
 IMAGING_MAP_MARGIN_M: Final = 2.5
 IMAGING_MAP_CELL_M: Final = 0.1
 
@@ -75,7 +73,7 @@ class Demo:
     step_ns: int
     duration_ns: int
     density_grid: GridSpec | None
-    structure_height_m: float
+    structure: StructureSurvey | None
     moisture_grid: GridSpec | None
     soil: SoilCalibration | None
 
@@ -91,6 +89,18 @@ def _only(inputs: Inputs, capsule_ids: tuple[str, ...]) -> Inputs:
     return dataclasses.replace(inputs, config=dataclasses.replace(inputs.config, capsules=capsules))
 
 
+def structure_survey(inputs: Inputs) -> StructureSurvey:
+    """Outer box of the one overhead structure, as the planner's site survey sees it (never the interior).
+
+    Raises:
+        ValueError: if the scene has not exactly one overhead structure.
+    """
+    structures = site_from_scene(inputs.scene).structures
+    if len(structures) != 1:
+        raise ValueError(f"{inputs.scene.path}: the imaging demo needs one overhead structure, found {len(structures)}")
+    return StructureSurvey(structures[0].low_m, structures[0].high_m)
+
+
 def imaging(root: Path, *, time_acceleration: float = IMAGING_TIME_ACCELERATION) -> Demo:
     """Two pods image the slab with the void, placed by a cosmic-plan campaign (T08)."""
     scene = root / IMAGING_SCENE
@@ -102,6 +112,7 @@ def imaging(root: Path, *, time_acceleration: float = IMAGING_TIME_ACCELERATION)
     document = campaign.scenario_document(plan, measure_s=IMAGING_MEASURE_S, time_scale=IMAGING_TIME_SCALE)
     scenario = scenario_from_document(document)
     inputs = _only(_with_acceleration(load_inputs(scene, tables_root=root), time_acceleration), plan.capsules)
+    survey = structure_survey(inputs)
     xs = [x for x, _ in plan.positions_m] + [plan.depot_m[0]]
     ys = [y for _, y in plan.positions_m] + [plan.depot_m[1]]
     grid = GridSpec.around(
@@ -116,7 +127,7 @@ def imaging(root: Path, *, time_acceleration: float = IMAGING_TIME_ACCELERATION)
         step_ns=round(IMAGING_STEP_S * NS_PER_S),
         duration_ns=scenario.duration_ns or 0,
         density_grid=grid,
-        structure_height_m=IMAGING_STRUCTURE_HEIGHT_M,
+        structure=survey,
         moisture_grid=None,
         soil=None,
     )
@@ -176,7 +187,7 @@ def field(root: Path, *, time_acceleration: float = FIELD_TIME_ACCELERATION) -> 
         step_ns=round(FIELD_STEP_S * NS_PER_S),
         duration_ns=trajectory.times_ns[-1],
         density_grid=None,
-        structure_height_m=0.0,
+        structure=None,
         moisture_grid=GridSpec.around((-half, half), (-half, half), FIELD_MAP_CELL_M),
         soil=soil,
     )

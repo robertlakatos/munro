@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from cosmic_analysis import mapping
-from cosmic_analysis.mapping import GridSpec
+from cosmic_analysis.mapping import GridSpec, StructureSurvey
 from cosmic_emulator.backends import make_backend
 from cosmic_emulator.poses import Pose, Trajectory
 from cosmic_emulator.scenario import CapsuleScript, Scenario
@@ -113,7 +113,7 @@ def test_a_standing_pod_becomes_a_measurement_position(repo_root: Path, tables_d
         step_ns=NS_PER_S,
         duration_ns=8 * NS_PER_S,
         density_grid=GridSpec.around((-3.0, 3.0), (-3.0, 3.0), 0.2),
-        structure_height_m=2.8,
+        structure=StructureSurvey((-3.0, -3.0, 2.6), (3.0, 3.0, 3.0)),  # a virtual slab over the field
         moisture_grid=None,
         soil=None,
     )
@@ -206,6 +206,10 @@ def test_imaging_preset_plans_a_two_pod_campaign(repo_root: Path, tables_dir: Pa
     assert demo.inputs.config.simulation.time_acceleration == 1.0
     assert demo.density_grid is not None
     assert demo.moisture_grid is None
+    # scenes/README.md: the slab spans ±3 m at 2.6-3.0 m; the survey is its outer box.
+    assert demo.structure is not None
+    assert demo.structure.low_m == pytest.approx((-3.0, -3.0, 2.6))
+    assert demo.structure.high_m == pytest.approx((3.0, 3.0, 3.0))
     xs, ys = demo.density_grid.centres()
     # scenes/README.md: the void (centre 0.5, 0.25) lies inside the mapped area.
     assert xs.min() < 0.5 < xs.max()
@@ -215,3 +219,8 @@ def test_imaging_preset_plans_a_two_pod_campaign(repo_root: Path, tables_dir: Pa
     for _ in range(4):
         run.step()
     assert run.time_s() == pytest.approx(4 * presets.IMAGING_STEP_S)
+
+
+def test_the_imaging_demo_needs_one_structure(field_demo: presets.Demo) -> None:
+    with pytest.raises(ValueError, match="overhead structure"):
+        presets.structure_survey(field_demo.inputs)
