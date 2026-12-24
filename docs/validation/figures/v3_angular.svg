@@ -1,0 +1,31 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='640' height='454' viewBox='0 0 640 454' role='img' aria-label='V3 Angular distribution of the integral intensity'>
+<rect width='640' height='454' fill='#ffffff'/>
+<text x='72' y='22' font-family='system-ui, sans-serif' font-size='15' fill='#191919'>V3 Angular distribution of the integral intensity</text>
+<text x='348.0' y='442' font-family='system-ui, sans-serif' font-size='13' fill='#191919' text-anchor='middle'>zenith angle θ (degrees)</text>
+<text x='16' y='250.0' font-family='system-ui, sans-serif' font-size='13' fill='#191919' text-anchor='middle' transform='rotate(-90 16 250.0)'>I(θ) / I(0)</text>
+<line x1='97.09' y1='98' x2='97.09' y2='402' stroke='#e6e6e6'/>
+<text x='97.09' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>0</text>
+<line x1='240.5' y1='98' x2='240.5' y2='402' stroke='#e6e6e6'/>
+<text x='240.5' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>20</text>
+<line x1='383.8' y1='98' x2='383.8' y2='402' stroke='#e6e6e6'/>
+<text x='383.8' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>40</text>
+<line x1='527.2' y1='98' x2='527.2' y2='402' stroke='#e6e6e6'/>
+<text x='527.2' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>60</text>
+<line x1='72' y1='337.9' x2='624' y2='337.9' stroke='#e6e6e6'/>
+<text x='66' y='341.9' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>0.25</text>
+<line x1='72' y1='264.9' x2='624' y2='264.9' stroke='#e6e6e6'/>
+<text x='66' y='268.9' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>0.5</text>
+<line x1='72' y1='192' x2='624' y2='192' stroke='#e6e6e6'/>
+<text x='66' y='196' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>0.75</text>
+<line x1='72' y1='119' x2='624' y2='119' stroke='#e6e6e6'/>
+<text x='66' y='123' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>1</text>
+<path d='M97.09,119 L132.9,121.2 L168.8,127.8 L204.6,138.5 L240.5,153.1 L276.3,171.1 L312.2,192 L348,215 L383.8,239.6 L419.7,264.9 L455.5,290.3 L491.4,314.9 L527.2,337.9 L563.1,358.8 L598.9,376.8' fill='none' stroke='#00b894' stroke-width='2.0' stroke-linejoin='round'/>
+<path d='M97.09,119 L132.9,121.3 L168.8,128.3 L204.6,139.7 L240.5,155 L276.3,173.9 L312.2,195.7 L348,219.6 L383.8,245 L419.7,270.9 L455.5,296.5 L491.4,321.1 L527.2,343.7 L563.1,363.9 L598.9,380.9' fill='none' stroke='#f47230' stroke-width='2.0' stroke-linejoin='round'/>
+<path d='M97.09,119 L132.9,121.3 L168.8,128.4 L204.6,139.9 L240.5,155.4 L276.3,174.5 L312.2,196.4 L348,220.6 L383.8,246.1 L419.7,272.2 L455.5,297.8 L491.4,322.3 L527.2,344.8 L563.1,364.6 L598.9,381' fill='none' stroke='#257de0' stroke-width='2.0' stroke-linejoin='round'/>
+<line x1='72' y1='42' x2='88' y2='42' stroke='#257de0' stroke-width='2.0'/>
+<text x='94' y='46' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>model</text>
+<line x1='72' y1='60' x2='88' y2='60' stroke='#f47230' stroke-width='2.0'/>
+<text x='94' y='64' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>cos^2.12 θ (Felsenkeller surface)</text>
+<line x1='72' y1='78' x2='88' y2='78' stroke='#00b894' stroke-width='2.0'/>
+<text x='94' y='82' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>cos² θ (PDG 2022)</text>
+</svg>

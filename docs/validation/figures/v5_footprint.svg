@@ -1,0 +1,36 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='640' height='454' viewBox='0 0 640 454' role='img' aria-label='V5 Footprint radius R86 at sea level, bare soil'>
+<rect width='640' height='454' fill='#ffffff'/>
+<text x='72' y='22' font-family='system-ui, sans-serif' font-size='15' fill='#191919'>V5 Footprint radius R86 at sea level, bare soil</text>
+<text x='348.0' y='442' font-family='system-ui, sans-serif' font-size='13' fill='#191919' text-anchor='middle'>soil moisture θ (m³/m³)</text>
+<text x='16' y='250.0' font-family='system-ui, sans-serif' font-size='13' fill='#191919' text-anchor='middle' transform='rotate(-90 16 250.0)'>R86 (m)</text>
+<line x1='76.18' y1='98' x2='76.18' y2='402' stroke='#e6e6e6'/>
+<text x='76.18' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>0</text>
+<line x1='285.3' y1='98' x2='285.3' y2='402' stroke='#e6e6e6'/>
+<text x='285.3' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>0.2</text>
+<line x1='494.4' y1='98' x2='494.4' y2='402' stroke='#e6e6e6'/>
+<text x='494.4' y='420' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='middle'>0.4</text>
+<line x1='72' y1='396.6' x2='624' y2='396.6' stroke='#e6e6e6'/>
+<text x='66' y='400.6' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>100</text>
+<line x1='72' y1='306.7' x2='624' y2='306.7' stroke='#e6e6e6'/>
+<text x='66' y='310.7' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>150</text>
+<line x1='72' y1='216.8' x2='624' y2='216.8' stroke='#e6e6e6'/>
+<text x='66' y='220.8' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>200</text>
+<line x1='72' y1='126.9' x2='624' y2='126.9' stroke='#e6e6e6'/>
+<text x='66' y='130.9' font-family='system-ui, sans-serif' font-size='12' fill='#666666' text-anchor='end'>250</text>
+<line x1='97.09' y1='170.8' x2='97.09' y2='119' stroke='#00b894' stroke-width='1.5'/>
+<line x1='128.5' y1='221.5' x2='128.5' y2='176.2' stroke='#00b894' stroke-width='1.5'/>
+<line x1='97.09' y1='204.6' x2='97.09' y2='157.1' stroke='#00b894' stroke-width='1.5'/>
+<line x1='389.8' y1='292.5' x2='389.8' y2='256.2' stroke='#00b894' stroke-width='1.5'/>
+<circle cx='97.09' cy='144.9' r='4.0' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='128.5' cy='198.8' r='4.0' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='97.09' cy='180.8' r='4.0' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<circle cx='389.8' cy='274.3' r='4.0' fill='#00b894' stroke='#ffffff' stroke-width='2'/>
+<path d='M97.09,226.1 L118,227.3 L138.9,226.4 L159.8,229.7 L180.7,236.4 L201.6,245.5 L222.5,256 L243.5,267.4 L264.4,279.2 L285.3,291 L306.2,302.6 L327.1,313.7 L348,324.2 L368.9,333.9 L389.8,342.7 L410.7,350.6 L431.6,357.6 L452.5,363.6 L473.5,368.7 L494.4,372.8 L515.3,376 L536.2,378.4 L557.1,380 L578,380.9 L598.9,381' fill='none' stroke='#f47230' stroke-width='2.0' stroke-linejoin='round'/>
+<path d='M97.09,208.4 L118,208.2 L138.9,206.9 L159.8,210.3 L180.7,217.5 L201.6,227 L222.5,238.1 L243.5,250.1 L264.4,262.5 L285.3,274.9 L306.2,287.1 L327.1,298.9 L348,310 L368.9,320.2 L389.8,329.6 L410.7,338 L431.6,345.4 L452.5,351.7 L473.5,357 L494.4,361.3 L515.3,364.7 L536.2,367.1 L557.1,368.7 L578,369.5 L598.9,369.5' fill='none' stroke='#257de0' stroke-width='2.0' stroke-linejoin='round'/>
+<line x1='72' y1='42' x2='88' y2='42' stroke='#257de0' stroke-width='2.0'/>
+<text x='94' y='46' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>model, h = 5 g/m³</text>
+<line x1='72' y1='60' x2='88' y2='60' stroke='#f47230' stroke-width='2.0'/>
+<text x='94' y='64' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>model, h = 10 g/m³</text>
+<circle cx='80' cy='78' r='4.0' fill='#00b894'/>
+<text x='94' y='82' font-family='system-ui, sans-serif' font-size='12' fill='#191919'>Köhli et al. 2015 (h = 0 / 5 / 10 / 10)</text>
+</svg>
