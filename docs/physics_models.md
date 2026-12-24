@@ -95,21 +95,35 @@ Guan et al. 2015 is a sea-level parametrisation. It contains nothing about altit
 
 ### 2.4 Event generation
 
-Muons start on a horizontal source plane of area A, placed above everything that can shield the pod (T06 chooses the plane per scene). The number of muons crossing the plane per unit time is
+Muons cross a horizontal plane of area A. The number crossing it per unit time is
 
 ```latex
-\dot N = A \int_{E_{min}}^{E_{max}}\!\int_0^{2\pi}\!\!\int_0^{\theta_{max}} \frac{dI}{dE\,d\Omega}(E,\theta)\,\cos\theta\,\sin\theta\;d\theta\,d\varphi\,dE ,
+\dot N = A \int_{E_{lo}}^{E_{max}}\!\int_0^{2\pi}\!\!\int_0^{\theta_{max}} \frac{dI}{dE\,d\Omega}(E,\theta)\,\cos\theta\,\sin\theta\;d\theta\,d\varphi\,dE ,
 ```
 
-where the cos θ is the projection onto the horizontal plane. Generation is exact rejection sampling of this joint density:
+where the cos θ is the projection onto the horizontal plane and E_lo = max(`muon_energy_min_gev`, m_μc²), because E is the total energy (Q18, Q29).
 
-1. Azimuth φ uniform on [0, 2π).
-2. Zenith θ drawn by inverse CDF from the proposal density ∝ cosⁿθ sin θ on [0, θ_max] (§2.5). The default is n = 3, i.e. the cos²θ intensity of PDG 2022 §30.3.1 times cos θ.
-3. Accept θ with probability w(θ)/w_max, where w(θ) = J(θ) cos θ / cosⁿθ and J(θ) = ∫ dI/dE dΩ dE over [E_min, E_max]. T06 computes w_max on a grid and fails loudly if a later w(θ) exceeds it.
-4. Energy drawn from dI/dE dΩ at that θ, by numerical inverse CDF on a tabulated grid.
-5. Charge as in §2.3. Position uniform on the plane.
+**Generation plane (Q32).** The sea-level flux is the same on every horizontal plane above the scene, so a line can be generated on any horizontal plane it crosses. T06 therefore generates at the detector instead of above the scene:
+- The plane is horizontal and passes through the highest corner of the active volume of the top tracker plane (plane 2) in `map`.
+- Its rectangle is aligned with the pod's heading. It covers the horizontal projection of that volume, enlarged on every side by the volume's height in `map` times tan θ_max. Every line with θ ≤ θ_max that crosses the top plane's active volume therefore crosses the rectangle.
+- Each line is traced **upward** from the plane through the scene to the top of the scene's bounding box. The scene contains the static solids plus the pod asset (spec §4) placed at every capsule pose, so pods shield each other and a pod's own shell is part of its path. Gaps between solids are filled with air (§3.2).
+- Lines that miss the tracker's three planes are not traced. This saves time and changes nothing, because such muons cannot give a 3-plane coincidence.
 
-All random numbers come from the stream for (`rng_seed`, `"muon_source"`, capsule id), following spec §3 and ADR-0006.
+**Sampling.** The joint density of (θ, E) is sampled by exact rejection, using the proposal of §2.5:
+1. θ drawn by inverse CDF from the density ∝ cosⁿθ sin θ on [0, θ_max], with n = 3: the cos²θ intensity of PDG 2022 §30.3.1 times cos θ.
+2. u = ln E drawn from a piecewise-constant envelope of h(θ, u) = dI/dE dΩ(eᵘ, θ) eᵘ cos θ / cosⁿθ on the zenith bin of θ. The envelope has 96 θ bins × 192 ln E cells.
+3. The pair is accepted with probability h(θ, u) G_j / (env_jk G_max). Here env_jk is the envelope on cell k of bin j, and G_j is its integral over u.
+4. φ uniform on [0, 2π); charge as in §2.3; position uniform on the plane.
+
+Steps 1–3 sample the joint density exactly. The energy integral J(θ) is evaluated by the rejection step itself, so it does not need to be tabulated.
+- The envelope is the largest value of h at 5 points per cell edge, times a safety factor 1.05. The sampler raises an error if a sample exceeds it, i.e. it fails loudly instead of biasing.
+- The acceptance is ≈ 92 % for the defaults.
+- The number of muons per step is Poisson with mean Ṅ times the exposure time of the step. Their times are uniform in the exposure interval of the step.
+
+**Random streams (spec §3, ADR-0006).** Every stream is keyed by (`rng_seed`, component, capsule id):
+- `muon_source`: count, sampling, position and time;
+- `muon_transport`: the scattering angles of §3.4;
+- `muon_detector`: amplitudes and time jitter of §5.1.
 
 ### 2.5 Zenith-angle sampling
 
@@ -197,7 +211,11 @@ x_0 = \frac{1}{b}\ln\!\left(1+\frac{E_0}{E_{\mu c}}\right),\ E_{\mu c}=\frac{a}{
 
 The last formula is PDG Eq. 34.40.
 
-**Detector threshold.** T_det is the kinetic energy needed to cross the tracker from the top plane to the bottom plane: the support plates and scintillator bars of spec §4, about 0.32 m. T06 computes it with the same recursion through the pod geometry and stores it in `muon_detector.energy_threshold_table`.
+**Detector threshold.** T_det is the kinetic energy needed at the top face of the tracker to reach the bottom plane (plane 0). It is the energy needed to cross:
+- the scintillator layers and support plates of planes 2 and 1;
+- the air gaps between the planes.
+
+This column is 0.300 m thick (spec §4). `muon_detector.energy_threshold_table` stores the column (material and thickness per layer) next to the range tables, with a hash of the tracker geometry that is checked on load. For a track at angle α to the tracker axis, T06 runs the recursion above through the column with path lengths L/|cos α|. The pod's shell above the top face is not part of this column: it is scene geometry and enters through the traced path (§2.4).
 
 ### 3.3 Survival probability
 
@@ -267,7 +285,7 @@ The expected count rate of one neutron module, before Poisson sampling (publishe
 | f_P, f_v, f_I | pressure, water-vapour and incoming-intensity factors (forward direction) | §4.4 |
 | f_h | detector-height factor, 1 in v0 (**`needs_measurement`**) | §4.5 |
 
-Pulses are drawn as a Poisson process with this rate. The random stream is (`rng_seed`, `"neutron"`, capsule id).
+Pulses are drawn as a Poisson process with this rate. The count and the pulse times come from the stream (`rng_seed`, `"neutron_counts"`, capsule id). The channel, amplitude and pulse-shape value of §5.2 come from (`rng_seed`, `"neutron_pulse_shape"`, capsule id).
 
 ### 4.2 Calibration function
 
@@ -365,7 +383,10 @@ Per area, the weight is w(r)/(2π r). Lean proves that w ≥ 0 and that it integ
 **Raster average.** Schrön et al. 2017, Sect. 2.3, compute the weighted average as Σ wᵢθᵢ / Σ wᵢ.
 - Each raster cell i at horizontal distance rᵢ from the module gets the weight Wᵢ = ∫_cell W_r(r)/(2π r) dA, the per-area weight integrated over the cell. Cells beyond 600 m get no weight.
 - The averaged moisture is θ_v^eff = Σ Wᵢ θ_v,ᵢ / Σ Wᵢ, with `cosmic:soilMoistureDefault` outside the raster.
-- T06 integrates each cell with enough sub-samples that Σ Wᵢ matches the analytical normalisation to 10⁻⁶ relative. This matters near the detector, where W_r/(2πr) changes fastest.
+- T06 computes the Wᵢ by quadrature in polar coordinates around the module. The radial quadrature uses Simpson nodes in r per branch of Eq. 6: 32, 392 and 1100 intervals on 0–1 m, 1–50 m and 50–600 m. These are crossed with 256 equally spaced azimuths.
+  - Every node takes the moisture of the raster cell it falls in, or the default outside the raster.
+  - Summing the node weights per cell gives Wᵢ. Their total matches the analytical normalisation to better than 10⁻⁹ relative.
+  - The nodes are densest near the detector, where W_r/(2πr) changes fastest.
 - Since W_r depends on θ itself, the average is iterated as in Schrön et al. 2017, Sect. 2.3:
   1. start with the plain average;
   2. evaluate W_r(h, θ^eff);
@@ -415,6 +436,8 @@ v0 therefore uses f_h(z_d) = 1, with the footprint independent of z_d on [0.1, 1
 
 Each attribute states the model version and the source of each parameter.
 
+**Use (Q30).** The CPU reference backend of T06 evaluates w(r) and R86 directly from §4.3, so it does not need the kernel table: it only warns at start-up if the table is missing. T06 builds the table (`tools/build_tables.py`), and the Warp backend (T09) interpolates it.
+
 ### 4.7 Neglected effects
 
 | Neglected effect | Comment |
@@ -446,6 +469,16 @@ All parameters in this section are **`needs_measurement`** placeholders. They ar
 - **Pulse-shape value:** `psd_value` ~ Gaussian with placeholder mean 0.6 and σ 0.05 for neutron captures.
 - **Gamma background:** placeholder rate 0 Hz in v0. When it is enabled, gamma pulses use psd ~ Gaussian with mean 0.2 and σ 0.05; separation is done downstream (spec §5).
 - **Counts per neutron:** N₀ (§4.2) absorbs the detection efficiency, so one detected neutron gives exactly one pulse.
+
+### 5.3 Housekeeping
+
+`DetectorHousekeeping` is published once per simulated second per pod (Q34). Its fields are:
+- temperature, pressure and absolute humidity copied from the environment file;
+- `muon_rate_hz` and `neutron_rate_hz`: the published events and pulses since the last message, divided by the **exposure** time (simulated time × `time_acceleration`), so that they compare directly with physical rates;
+- `relative_humidity` = NaN (not provided), because converting absolute to relative humidity needs a saturation vapour-pressure formula that has not been read from a source yet (Q31);
+- `sipm_bias_v` = 0.0 V, a **`needs_measurement`** placeholder.
+
+`NeutronTruth` is published at the same time.
 
 ## 6. Lean theorems and test vectors
 
