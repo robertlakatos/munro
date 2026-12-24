@@ -19,7 +19,7 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | T11 | Isaac Sim extension | [#11](https://github.com/robertlakatos/munro/issues/11) | Todo | |
 | T12 | Viewer, Isaac Sim quick-start and release 1.0 | [#12](https://github.com/robertlakatos/munro/issues/12) | In review (part; see below) | [#24](https://github.com/robertlakatos/munro/pull/24) |
 | T13 | Live mapping demo | [#25](https://github.com/robertlakatos/munro/issues/25) | Done | [#26](https://github.com/robertlakatos/munro/pull/26) |
-| T14 | Story demo: bridge, garage and park | [#27](https://github.com/robertlakatos/munro/issues/27) | In review | |
+| T14 | Story demo: bridge, garage and park | [#27](https://github.com/robertlakatos/munro/issues/27) | In review | [#28](https://github.com/robertlakatos/munro/pull/28) |
 
 Suggested order: T00 → T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08 → T09 → T10 → T11 → T12.
 Order chosen by the user after T10 (2026-12-24): T12 → T13 (live mapping demo) → human validation → T11.
