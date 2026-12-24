@@ -77,6 +77,23 @@ jobs:
       - name: pytest with branch coverage (>= 90 %)
         run: uv run pytest --cov --cov-branch --cov-report=term-missing
 
+      # T04: assets and scenes are generated files; regenerating them must give no difference.
+      - name: Regenerate assets and test scenes
+        run: |
+          uv run cosmic-scene build-assets ../assets/cosmic_v0
+          uv run cosmic-scene build-scenes ../scenes
+          (cd ../assets/cosmic_v0 && ../../python/.venv/bin/python build_detector_head.py && ../../python/.venv/bin/python build_capsule.py)
+
+      - name: Generated files are up to date
+        run: |
+          git diff --exit-code -- ../assets ../scenes
+          test -z "$(git status --porcelain -- ../assets ../scenes)"
+
+      - name: Validate scenes and assets
+        run: |
+          uv run cosmic-scene check ../scenes/*/scene.usda
+          uv run cosmic-scene check --asset ../assets/cosmic_v0/*.usda
+
   # Lean proofs, axiom audit and test vectors (CLAUDE.md section 7, ADR-0002).
   lean:
     name: lean

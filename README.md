@@ -16,6 +16,8 @@ Simulation and onboard software for a robot system that uses natural cosmic rays
 | ROS 2 messages | [ros2/cosmic_sensor_msgs](ros2/cosmic_sensor_msgs) |
 | Lean model and test vectors | [formal](formal), [tests/vectors](tests/vectors) |
 | Python core (channel map, frames, seeds, environment file) | [python/cosmic_core](python/cosmic_core) |
+| Scene tools, pod asset generator, scene validator | [python/cosmic_scene](python/cosmic_scene) |
+| Test scenes | [scenes](scenes) |
 | 3D assets (USD, GLB, STL) | [assets/cosmic_v0](assets/cosmic_v0) |
 
 ## Working on a task

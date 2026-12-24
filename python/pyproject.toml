@@ -2,14 +2,16 @@
 # shared tool configuration and the development dependencies, and has no package of its own.
 
 [tool.uv.workspace]
-members = ["cosmic_core"]
+members = ["cosmic_core", "cosmic_scene"]
 
 [tool.uv.sources]
 cosmic-core = { workspace = true }
+cosmic-scene = { workspace = true }
 
 [dependency-groups]
 dev = [
     "cosmic-core",
+    "cosmic-scene",
     "hypothesis>=6.177",
     "mutmut>=3.10",
     "mypy>=2.5",
@@ -28,7 +30,7 @@ default-groups = ["dev"]
 line-length = 120
 # Python 3.12 is both the ROS 2 Jazzy system Python and the Isaac Sim 6.2 interpreter (QUESTIONS.md Q07).
 target-version = "py312"
-src = ["cosmic_core/src", "cosmic_core/tests"]
+src = ["cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "D", "PT", "PL", "TRY", "PERF", "S"]
@@ -49,19 +51,30 @@ convention = "google"
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["conftest.py", "cosmic_core/src", "cosmic_core/tests"]
+files = ["conftest.py", "cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests"]
 warn_unreachable = true
+# Test directories have no __init__.py; with these bases each test module is named after its path
+# (cosmic_scene.tests.test_cli), so equal file names in different packages do not clash.
+explicit_package_bases = true
+mypy_path = ["$MYPY_CONFIG_FILE_DIR/cosmic_core/src", "$MYPY_CONFIG_FILE_DIR/cosmic_scene/src", "$MYPY_CONFIG_FILE_DIR"]
+# trimesh ships type information but leaves some functions unannotated.
+untyped_calls_exclude = ["trimesh"]
+
+# usd-core ships no type information; its use is confined to cosmic_scene and typed at the boundary.
+[[tool.mypy.overrides]]
+module = ["pxr", "pxr.*"]
+ignore_missing_imports = true
 
 # --- pytest ----------------------------------------------------------------
 [tool.pytest.ini_options]
-testpaths = ["cosmic_core/tests"]
+testpaths = ["cosmic_core/tests", "cosmic_scene/tests"]
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
 xfail_strict = true
 
 # --- coverage --------------------------------------------------------------
 [tool.coverage.run]
 branch = true
-source_pkgs = ["cosmic_core"]
+source_pkgs = ["cosmic_core", "cosmic_scene"]
 
 [tool.coverage.report]
 fail_under = 90

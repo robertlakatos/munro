@@ -59,6 +59,9 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "python/pyproject.toml",
     "python/uv.lock",
     "python/cosmic_core/pyproject.toml",
+    "python/cosmic_scene/pyproject.toml",
+    "assets/cosmic_v0/cosmic_pod_v0.usda",
+    "scenes/README.md",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus
