@@ -241,3 +241,34 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). The real detector reports physical rates, and `time_acceleration` = 1 there.
 - Temporary choice in code (marked `QUESTION(Q34)` in `emulator.py`): (a). The first step of a run starts the exposure clock and produces no events.
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q35 – NumPy of the ROS 2 Python (T07, 2026-12-24)
+- Question: the pure packages declared `numpy>=2.5`. The ROS 2 Jazzy message packages, e.g. `sensor_msgs/Imu` with its fixed-size arrays, are compiled against the system NumPy 1.26 of Ubuntu 24.04. Extensions built for NumPy 1.x do not load under NumPy 2. CLAUDE.md §6 asks for a virtual environment with system site packages for the ROS side.
+- Options: (a) lower the floor to `numpy>=1.26` and install into the ROS virtual environment with the constraints `numpy<2` and `pyarrow<26` (`ros2/constraints-jazzy.txt`; pyarrow 26 needs NumPy 2). The uv workspace keeps NumPy 2 for development, and CI runs the whole pure test suite on both; (b) rebuild the ROS message packages against NumPy 2 in a source workspace; (c) run the emulator in a separate process with NumPy 2 and bridge the messages.
+- Recommendation: (a). There is no interface change and no rebuild of ROS. All 348 tests pass unchanged with NumPy 1.26.4 and pyarrow 25.
+- Temporary choice in code: (a); `tools/setup_ros_venv.sh` creates the environment and fails if NumPy 2 shadows the system NumPy.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q36 – Who publishes `/<p>cosmic/imu` in simulation (T07, 2026-12-24)
+- Question: spec §5 lists `/<p>cosmic/imu` (100 Hz, `<p>imu_link`), published by the "IMU on tracker", and T07 asks for all topics of ADR-0003. No IMU model is specified, and without Isaac Sim nothing else could publish it.
+- Options: (a) the emulator node publishes an ideal IMU derived from the pod pose on a 100 Hz grid of simulation time (orientation, body rate from consecutive orientations, specific force from the second difference of the `imu_link` origin plus standard gravity), without noise or bias (`needs_measurement`), and with zero covariances, which means "unknown" in `sensor_msgs/Imu`; (b) leave the IMU to Isaac Sim's sensor and omit the topic without it; (c) publish only orientation.
+- Recommendation: (a). The topic list then matches the spec in every setup. The model is pure kinematics (`docs/physics_models.md` §5.4). T11 can switch it off in favour of Isaac Sim's IMU if the robot team prefers.
+- Temporary choice in code: (a) (`cosmic_emulator.imu`).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q37 – What "reproducible bag" means (T07, 2026-12-24)
+- Question: the T07 acceptance criterion asks for a reproducible recorded bag. A rosbag2 file holds receive timestamps and the interleaving of topics, and neither is deterministic. The IMU topic is best effort (spec §5), so the recorder may drop a sample.
+- Options: (a) reproducible = every reliable pod topic carries byte-identical serialized messages in the same order; the best-effort IMU topic is compared by content (≥ 95 % common messages); (b) a byte-identical bag file (not achievable with rosbag2); (c) compare message counts only.
+- Recommendation: (a). The emulator side is made deterministic in three ways:
+  - work runs on fixed grids of simulation time;
+  - poses come from `/tf` at exactly those times;
+  - the clock starts only after the emulator's publishers and the recorder are ready.
+- Temporary choice in code: (a) (`cosmic_bringup/test/test_emulation_launch.py`).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q38 – Who publishes the fixed pod frames on `/tf_static` (T07, 2026-12-24)
+- Question: spec §3 says that "all other pod frames follow from the asset", but nothing publishes `<p>capsule_footprint → <p>detector_mount → …` on `/tf`. The `header.frame_id` values of the detector topics cannot be resolved without them.
+- Options: (a) the emulator node publishes them on `/tf_static` from `cosmic_core.frames` (parameter `publish_pod_frames`, default true), as the real pod's driver would; (b) a `robot_state_publisher` with a pod URDF; (c) leave it to Isaac Sim.
+- Recommendation: (a). The frames come from the single source that the emulator already uses, and the parameter lets T11 turn it off if Isaac Sim publishes them.
+- Temporary choice in code: (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).

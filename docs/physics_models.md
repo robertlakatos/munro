@@ -480,6 +480,19 @@ All parameters in this section are **`needs_measurement`** placeholders. They ar
 
 `NeutronTruth` is published at the same time.
 
+### 5.4 IMU (ideal)
+
+The emulator publishes `/<p>cosmic/imu` (spec §5) at 100 Hz of simulation time (Q36). The IMU is fixed to `<p>imu_link`, whose axes are those of the pod in v0. The readings are pure kinematics of the pod pose p(t), R(t) sampled at times t₀ < t₁ < t₂:
+- **Orientation:** R(t₂) of `map → <p>imu_link`.
+- **Angular velocity** in `<p>imu_link`: Δq = q(t₁)* ⊗ q(t₂) on the short arc, ω = axis(Δq) · angle(Δq) / (t₂ − t₁).
+- **Linear acceleration:** the specific force f = R(t₂)ᵀ (a + g_n ẑ).
+  - a is the non-uniform second difference of the `imu_link` origin, 2[(x₂ − x₁)/Δt₂ − (x₁ − x₀)/Δt₁]/(Δt₁ + Δt₂). It belongs to the middle sample, which gives a lag of half a sample.
+  - g_n = 9.80665 m/s² is the standard acceleration of gravity, exact by definition.
+  - A pod at rest therefore reads +g_n along its z axis.
+- **Start-up:** with fewer than two (three) samples, the missing rate (acceleration) is zero.
+
+Noise, bias, scale factor and misalignment are **`needs_measurement`** and not simulated. The covariances are published as zero, which `sensor_msgs/Imu` defines as "unknown".
+
 ## 6. Lean theorems and test vectors
 
 The Lean proofs are in [`formal/Physics/`](../formal/Physics), use Mathlib (pinned in `formal/lake-manifest.json`), and pass the axiom audit. The theorem list with one sentence each is in [`formal/README.md`](../formal/README.md).
