@@ -220,11 +220,16 @@ def test_message_counts(runs: list[Any]) -> None:
 def test_recording_is_reproducible(runs: list[Any]) -> None:
     """Same seed, scene and scenario: every reliable pod topic carries identical messages in the same order."""
     (types, first, _), (_, second, _) = runs
-    for topic in expected_topics():
+    differences = []
+    for topic in [*expected_topics(), "/tf"]:
         if topic.endswith("/imu"):
             continue  # best effort: completeness is not guaranteed; checked in content below
-        assert len(first[topic]) == len(second[topic]), topic
-        assert canonical(types[topic], first[topic]) == canonical(types[topic], second[topic]), topic
+        a, b = canonical(types[topic], first[topic]), canonical(types[topic], second[topic])
+        if a != b:
+            index = next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+            sample = (a + b)[index][:300]
+            differences.append(f"{topic}: {len(a)} vs {len(b)} messages, first difference at {index}: {sample}")
+    assert not differences, "\n".join(differences)
     for capsule_id in CAPSULES:
         topic = f"/{capsule_id}/cosmic/imu"
         common = set(canonical(types[topic], first[topic])) & set(canonical(types[topic], second[topic]))
