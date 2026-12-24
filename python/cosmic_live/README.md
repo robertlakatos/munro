@@ -13,7 +13,7 @@ Connect Foxglove to `ws://localhost:8765` and import a layout from `layouts/`. F
 [docs/guides/live_demo.md](../../docs/guides/live_demo.md).
 
 **Story demo (T14)** in an ordinary browser: the carrier surveys a bridge, a garage and a park on its own, and the
-maps form beside a gold reference. It records the mission once (tens of minutes), then replays it:
+maps form beside a gold reference. It records the mission once (about five minutes, one process per pod), then replays it:
 
 ```bash
 uv run cosmic-live story     # then open http://localhost:8080

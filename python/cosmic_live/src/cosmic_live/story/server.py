@@ -14,6 +14,7 @@ and the two 3D models of the robot and the pod (``/assets/``).
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import logging
 import mimetypes
 import os
@@ -28,9 +29,9 @@ from pathlib import Path
 from typing import Any, Final
 
 from cosmic_core.config import ConfigError
-from cosmic_emulator.backends import Backend, make_backend
 from cosmic_emulator.tables import TableError
 from cosmic_live.story import record as recorder
+from cosmic_live.story.pods import BACKENDS
 from cosmic_live.story.site import MEASURE_H, PARK_STOP_H, TIME_ACCELERATION, build_plan
 
 LOGGER: Final = logging.getLogger("cosmic_live.story")
@@ -96,7 +97,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="HTTP port")
     parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
     parser.add_argument("--record-only", action="store_true", help="record, then exit without serving")
-    parser.add_argument("--backend", default="warp", choices=["reference", "warp"], help="emulator backend (T09)")
+    parser.add_argument("--backend", default="warp", choices=BACKENDS, help="emulator backend (T09)")
+    parser.add_argument(
+        "--workers", type=int, default=0, help="processes for the recording, one pod each (default: one per pod)"
+    )
     parser.add_argument("--measure-h", type=float, default=MEASURE_H, help="exposure per imaging position, hours")
     parser.add_argument("--park-stop-h", type=float, default=PARK_STOP_H, help="exposure per park stop, hours")
     parser.add_argument("--time-acceleration", type=float, default=TIME_ACCELERATION, help="exposure s per sim s")
@@ -104,13 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _backend(name: str) -> Backend:
-    if name == "warp":
-        try:
-            return make_backend("warp", device="cpu", rng="host")
-        except ImportError:
-            LOGGER.warning("Warp is not installed: using the reference backend")
-    return make_backend("reference")
+def _backend(name: str) -> str:
+    if name == "warp" and importlib.util.find_spec("warp") is None:
+        LOGGER.warning("Warp is not installed: using the reference backend")
+        return "reference"
+    return name
 
 
 def _progress(start_wall: float) -> recorder.Progress:
@@ -121,7 +123,10 @@ def _progress(start_wall: float) -> recorder.Progress:
             return
         state["shown"] = fraction
         elapsed = time.monotonic() - start_wall
-        remaining = elapsed / fraction * (1.0 - fraction) if fraction > 0.0 else float("nan")
+        if fraction <= 0.0:
+            print("cosmic-live story: recording started", flush=True)
+            return
+        remaining = elapsed / fraction * (1.0 - fraction)
         print(f"cosmic-live story: recording {fraction:5.1%}, about {remaining / 60:.0f} min left", flush=True)
 
     return show
@@ -134,21 +139,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=args.log_level, format="%(levelname)s %(name)s: %(message)s")
     root = (args.root or find_root(Path.cwd())).resolve()
-    settings = {"measure_h": args.measure_h, "park_stop_h": args.park_stop_h, "acceleration": args.time_acceleration}
+    backend = _backend(args.backend)
+    settings = {
+        "measure_h": args.measure_h,
+        "park_stop_h": args.park_stop_h,
+        "acceleration": args.time_acceleration,
+        "backend": backend,
+    }
     try:
-        print("cosmic-live story: planning the mission", flush=True)
-        plan = build_plan(
-            root, time_acceleration=args.time_acceleration, measure_h=args.measure_h, park_stop_h=args.park_stop_h
-        )
-        data = cache_dir() / recorder.cache_key(plan, settings)
+        data = cache_dir() / recorder.cache_key(root, settings)
         if args.rebuild or not recorder.finished(data):
+            print("cosmic-live story: planning the mission", flush=True)
+            plan = build_plan(
+                root, time_acceleration=args.time_acceleration, measure_h=args.measure_h, park_stop_h=args.park_stop_h
+            )
             days = plan.mission.duration_s / 86400.0
+            pods = len(plan.inputs.config.capsule_ids)
+            workers = args.workers if args.workers > 0 else recorder.default_workers(pods)
             print(
                 f"cosmic-live story: recording {plan.mission.duration_s / 3600:.0f} h of mission ({days:.1f} days) "
-                f"with the emulator into {data}",
+                f"with the emulator, {pods} pods in {workers} processes, into {data}",
                 flush=True,
             )
-            recorder.record(plan, _backend(args.backend), data, _progress(time.monotonic()))
+            recorder.record(plan, data, _progress(time.monotonic()), backend=backend, workers=workers)
     except (ConfigError, TableError, ValueError, OSError) as error:
         print(f"cosmic-live story: {error}", file=sys.stderr)
         return EXIT_ERROR

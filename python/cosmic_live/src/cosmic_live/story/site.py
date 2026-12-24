@@ -149,6 +149,22 @@ def survey_loop(site: Site) -> tuple[tuple[float, float], ...]:
     return ((low_x, low_y), (high_x, low_y), (high_x, high_y), (low_x, high_y), (low_x, low_y))
 
 
+def story_inputs(root: Path, *, time_acceleration: float, pods: int) -> Inputs:
+    """The story site's inputs with the mission's time acceleration and its first ``pods`` pods.
+
+    Raises:
+        ValueError: if the environment file lists fewer pods.
+    """
+    inputs = load_inputs(root / STORY_SCENE, tables_root=root)
+    config = inputs.config
+    if len(config.capsule_ids) < pods:
+        raise ValueError(f"the site's environment file lists {len(config.capsule_ids)} pods, {pods} needed")
+    simulation = dataclasses.replace(config.simulation, time_acceleration=time_acceleration)
+    return dataclasses.replace(
+        inputs, config=dataclasses.replace(config, simulation=simulation, capsules=config.capsules[:pods])
+    )
+
+
 def build_plan(
     root: Path,
     *,
@@ -159,13 +175,9 @@ def build_plan(
     imaging_pods: int = IMAGING_PODS,
 ) -> StoryPlan:
     """Plan the story mission on the design site (module docstring)."""
-    inputs = load_inputs(root / STORY_SCENE, tables_root=root)
+    inputs = story_inputs(root, time_acceleration=time_acceleration, pods=imaging_pods + 1)
     config = inputs.config
-    if len(config.capsule_ids) < imaging_pods + 1:
-        raise ValueError(f"the site's environment file lists {len(config.capsule_ids)} pods, {imaging_pods + 1} needed")
-    simulation = dataclasses.replace(config.simulation, time_acceleration=time_acceleration)
-    capsules = config.capsules[: imaging_pods + 1]
-    inputs = dataclasses.replace(inputs, config=dataclasses.replace(config, simulation=simulation, capsules=capsules))
+    capsules = config.capsules
     design = design_boxes(inputs.scene)
     layers = layers_of(design)
     site = site_from_scene(design_scene(inputs.scene))

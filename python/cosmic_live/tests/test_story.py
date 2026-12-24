@@ -18,9 +18,9 @@ import numpy as np
 import pytest
 
 from cosmic_analysis.mapping import GridSpec
-from cosmic_emulator.backends import make_backend
+from cosmic_analysis.telescope import MAX_OFFSET, TransmissionHistogram
 from cosmic_live import cli
-from cosmic_live.story import gold, record, server, site
+from cosmic_live.story import gold, pods, record, server, site
 from cosmic_scene.scenes import SITE_DEFECTS
 
 NS_PER_S = 1_000_000_000
@@ -46,8 +46,9 @@ def recording(plan: site.StoryPlan, tmp_path_factory: pytest.TempPathFactory) ->
     out = tmp_path_factory.mktemp("story")
     (out / "story.json").write_text("stale", encoding="utf-8")
     seen: list[float] = []
-    record.record(short, make_backend("warp", device="cpu", rng="host"), out, seen.append)
+    record.record(short, out, seen.append)  # one process
     assert seen[-1] == 1.0
+    assert seen == sorted(seen)
     return short, out
 
 
@@ -146,15 +147,15 @@ def test_recording_files(recording: tuple[site.StoryPlan, Path]) -> None:
     assert site_doc["telescope"]["separation_m"] > 0.0
 
 
-def test_cache_key(plan: site.StoryPlan) -> None:
-    key = record.cache_key(plan, {"measure_h": 10.0})
-    assert key == record.cache_key(plan, {"measure_h": 10.0})
-    assert key != record.cache_key(plan, {"measure_h": 9.0})
+def test_cache_key(repo_root: Path) -> None:
+    key = record.cache_key(repo_root, {"measure_h": 10.0})
+    assert key == record.cache_key(repo_root, {"measure_h": 10.0})
+    assert key != record.cache_key(repo_root, {"measure_h": 9.0})
 
 
 def test_story_modules_do_not_read_truth() -> None:
     """CLAUDE.md section 5 rule 8: only ``gold`` reads the defects; no story module touches ``sim/truth``."""
-    for module in (site, record, server):
+    for module in (site, pods, record, server):
         tree = ast.parse(Path(str(module.__file__)).read_text(encoding="utf-8"))
         names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
         names |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
@@ -213,7 +214,10 @@ def test_story_command_line(
     monkeypatch.setattr(server, "build_plan", lambda *_args, **_kwargs: plan)
     written: list[Path] = []
 
-    def fake_record(_plan: site.StoryPlan, _backend: object, data: Path, progress: Any) -> None:
+    def fake_record(_plan: site.StoryPlan, data: Path, progress: Any, *, backend: str, workers: int) -> None:
+        assert backend in pods.BACKENDS
+        assert workers >= 1
+        progress(0.0)
         progress(0.5)
         progress(1.0)
         data.mkdir(parents=True)
@@ -222,10 +226,14 @@ def test_story_command_line(
         written.append(data)
 
     monkeypatch.setattr(record, "record", fake_record)  # server calls it through the module
-    assert cli.main(["story", "--record-only", "--backend", "reference"]) == 0
+    assert cli.main(["story", "--record-only", "--workers", "2"]) == 0
     assert len(written) == 1
-    assert cli.main(["story", "--record-only"]) == 0  # cached: no second recording
+    monkeypatch.setattr(server, "build_plan", lambda *_args, **_kwargs: pytest.fail("planned again"))
+    assert cli.main(["story", "--record-only"]) == 0  # cached: neither planned nor recorded again
     assert len(written) == 1
+    monkeypatch.setattr(server, "build_plan", lambda *_args, **_kwargs: plan)
+    assert cli.main(["story", "--record-only", "--backend", "reference"]) == 0  # another backend: recorded
+    assert len(written) == 2
 
     def interrupted(_self: object) -> None:
         raise KeyboardInterrupt
@@ -233,30 +241,62 @@ def test_story_command_line(
     monkeypatch.setattr(ThreadingHTTPServer, "serve_forever", interrupted)
     assert server.main(["--no-browser", "--port", "0"]) == 0
     monkeypatch.setattr(server, "build_plan", lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad")))
-    assert server.main(["--record-only"]) == server.EXIT_ERROR
+    assert server.main(["--record-only", "--rebuild"]) == server.EXIT_ERROR
     with pytest.raises(SystemExit):
         cli.main(["story", "--help"])
 
 
 def test_exposure_follows_the_emulator_steps(plan: site.StoryPlan) -> None:
     """Exposure counted per step at a pose, not in whole housekeeping periods (Q56)."""
-    run = record.StoryRun(plan, make_backend("warp", device="cpu", rng="host"))
+    neutron = plan.mission.neutron_capsule  # stays in its depot slot at the start
+    job = next(j for j in record.pod_jobs(plan, "warp") if j.capsule_id == neutron)
+    run = pods.start_pod(job)
     steps = 6
     for _ in range(steps):
         run.step()
-    neutron = plan.mission.neutron_capsule  # stays in its depot slot at the start
     expected_s = (steps - 1) * plan.step_ns / NS_PER_S * plan.time_acceleration
-    assert run.histogram(neutron).exposure_s == pytest.approx(expected_s)
-    assert run.histogram(neutron).counts is run.viewer.sessions[neutron].histogram.counts
+    assert run.histogram().exposure_s == pytest.approx(expected_s)
+    assert run.histogram().counts is run.viewer.sessions[neutron].histogram.counts
+    with pytest.raises(ValueError, match="unknown backend"):
+        pods.make_story_backend("gpu")
+
+
+def test_pods_merge_in_step_and_pod_order(plan: site.StoryPlan) -> None:
+    """Positions and moisture samples enter the maps before the first frame after their step, pod by pod."""
+    capsules = plan.inputs.config.capsule_ids
+    expected = np.ones((2 * MAX_OFFSET + 1, 2 * MAX_OFFSET + 1))
+    histogram = TransmissionHistogram(expected, np.zeros(expected.shape, dtype=np.int64), exposure_s=1.0)
+
+    def finished(step: int, x_m: float) -> pods.FinishedPosition:
+        return pods.FinishedPosition(step, step * 10.0, x_m, 0.0, (x_m, 0.0, 0.5), 0.0, histogram)
+
+    sample = pods.MoistureSample(2, 0.0, 0.0, 100.0, 1000.0, 101_325.0, 8.0, 1.0)
+    tracks = [pods.PodTrack(c, frame_steps=[0, 5, 9], frames=[None, None, None]) for c in capsules]
+    tracks[1].finished.append(finished(3, 1.0))
+    tracks[0].finished += [finished(3, 0.0), finished(7, 2.0)]
+    tracks[-1].moisture.append(sample)
+    merge = record.PodMerge(plan, tracks)
+    merge.advance(0)
+    assert merge.positions == []
+    assert merge.moisture.exposure_s.max() == 0.0
+    merge.advance(5)
+    assert [(p[1], p[2]) for p in merge.positions] == [(capsules[0], 0.0), (capsules[1], 1.0)]
+    assert merge.moisture.exposure_s.max() > 0.0
+    merge.advance(9)
+    assert [p[2] for p in merge.positions] == [0.0, 1.0, 2.0]
+    assert not any(p[4] for p in merge.positions)  # too short for the map
+    tracks[1].frame_steps = [0, 4]
+    with pytest.raises(RuntimeError, match="frames"):
+        record.PodMerge(plan, tracks)
 
 
 def test_recording_is_deterministic(
     recording: tuple[site.StoryPlan, Path], tmp_path_factory: pytest.TempPathFactory
 ) -> None:
-    """Same inputs ⇒ byte-identical recording (CLAUDE.md section 5 rule 4)."""
+    """Same inputs ⇒ byte-identical recording, whether the pods run in one process or several (rule 4)."""
     short, first = recording
     second = tmp_path_factory.mktemp("story_again")
-    record.record(short, make_backend("warp", device="cpu", rng="host"), second)
+    record.record(short, second, workers=2)
     for name in (*server.DATA_FILES, record.HISTOGRAM_FILE):
         if (first / name).exists():
             assert (first / name).read_bytes() == (second / name).read_bytes(), name
