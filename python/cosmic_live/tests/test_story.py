@@ -248,3 +248,15 @@ def test_exposure_follows_the_emulator_steps(plan: site.StoryPlan) -> None:
     expected_s = (steps - 1) * plan.step_ns / NS_PER_S * plan.time_acceleration
     assert run.histogram(neutron).exposure_s == pytest.approx(expected_s)
     assert run.histogram(neutron).counts is run.viewer.sessions[neutron].histogram.counts
+
+
+def test_recording_is_deterministic(
+    recording: tuple[site.StoryPlan, Path], tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Same inputs ⇒ byte-identical recording (CLAUDE.md section 5 rule 4)."""
+    short, first = recording
+    second = tmp_path_factory.mktemp("story_again")
+    record.record(short, make_backend("warp", device="cpu", rng="host"), second)
+    for name in (*server.DATA_FILES, record.HISTOGRAM_FILE):
+        if (first / name).exists():
+            assert (first / name).read_bytes() == (second / name).read_bytes(), name
