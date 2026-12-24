@@ -1,0 +1,30 @@
+[project]
+name = "cosmic-live"
+version = "0.1.0"
+description = "Munro live mapping demo (T13): the emulator on a scripted campaign, the onboard-style maps and a Foxglove WebSocket server, without ROS."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "cosmic-core",
+    "cosmic-scene",
+    "cosmic-emulator",
+    "cosmic-planner",
+    "cosmic-analysis",
+    "foxglove-sdk>=0.34",
+    "numpy>=1.26",
+]
+
+[project.scripts]
+cosmic-live = "cosmic_live.cli:main"
+
+[tool.uv.sources]
+cosmic-core = { workspace = true }
+cosmic-scene = { workspace = true }
+cosmic-emulator = { workspace = true }
+cosmic-planner = { workspace = true }
+cosmic-analysis = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"

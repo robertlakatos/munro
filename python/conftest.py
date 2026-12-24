@@ -18,6 +18,7 @@ from hypothesis import HealthCheck, settings
 import cosmic_analysis  # noqa: F401
 import cosmic_core  # noqa: F401
 import cosmic_emulator  # noqa: F401
+import cosmic_live  # noqa: F401
 import cosmic_planner  # noqa: F401
 import cosmic_scene  # noqa: F401
 from cosmic_emulator import pdg, tables

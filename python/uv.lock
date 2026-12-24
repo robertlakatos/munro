@@ -13,6 +13,7 @@ members = [
     "cosmic-analysis",
     "cosmic-core",
     "cosmic-emulator",
+    "cosmic-live",
     "cosmic-planner",
     "cosmic-scene",
 ]
@@ -22,6 +23,7 @@ dev = [
     { name = "cosmic-analysis", editable = "cosmic_analysis" },
     { name = "cosmic-core", editable = "cosmic_core" },
     { name = "cosmic-emulator", extras = ["warp"], editable = "cosmic_emulator" },
+    { name = "cosmic-live", editable = "cosmic_live" },
     { name = "cosmic-planner", editable = "cosmic_planner" },
     { name = "cosmic-scene", editable = "cosmic_scene" },
     { name = "hypothesis", specifier = ">=6.177" },
@@ -192,6 +194,31 @@ requires-dist = [
 provides-extras = ["warp"]
 
 [[package]]
+name = "cosmic-live"
+version = "0.1.0"
+source = { editable = "cosmic_live" }
+dependencies = [
+    { name = "cosmic-analysis" },
+    { name = "cosmic-core" },
+    { name = "cosmic-emulator" },
+    { name = "cosmic-planner" },
+    { name = "cosmic-scene" },
+    { name = "foxglove-sdk" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cosmic-analysis", editable = "cosmic_analysis" },
+    { name = "cosmic-core", editable = "cosmic_core" },
+    { name = "cosmic-emulator", editable = "cosmic_emulator" },
+    { name = "cosmic-planner", editable = "cosmic_planner" },
+    { name = "cosmic-scene", editable = "cosmic_scene" },
+    { name = "foxglove-sdk", specifier = ">=0.34" },
+    { name = "numpy", specifier = ">=1.26" },
+]
+
+[[package]]
 name = "cosmic-planner"
 version = "0.1.0"
 source = { editable = "cosmic_planner" }
@@ -338,6 +365,27 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/f1/23/53c4a494ff5ee203ca6f0c4462ae48a16593fe0eae0dfdc21927e599fd94/coverage-7.18.0-cp315-cp315t-win_amd64.whl", hash = "sha256:b61fe81af35aad950288659937d23bcabe33800bb2a7da2b98d714bb24e244a9", size = 234304, upload-time = "2026-11-29T20:36:40.159Z" },
     { url = "https://files.pythonhosted.org/packages/2f/0a/6e1b1108e8f4a55f7d833a547d75a65a7c0a6facc4a0e4a396df18a65d3e/coverage-7.18.0-cp315-cp315t-win_arm64.whl", hash = "sha256:18f9e6d346c55eaff13c1ba0c1d0326dfc9db68d3311e8e34ce93ebb57e48d7c", size = 233991, upload-time = "2026-11-29T20:36:41.332Z" },
     { url = "https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl", hash = "sha256:b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185", size = 222287, upload-time = "2026-11-29T20:36:42.892Z" },
+]
+
+[[package]]
+name = "foxglove-sdk"
+version = "0.34.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/7f/66738d0b2d6bd059f2afd68871959ba378772861c6a50ffe75eb6d8f73df/foxglove_sdk-0.34.0.tar.gz", hash = "sha256:2246e9723db8497045aa875f3f98160c41e2fa5fa7aa52cf36aff6ee56f85c9f", size = 790199, upload-time = "2026-12-18T22:33:12.989Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/52/6a/febf7b8cf98d7ed7be11d6c37ca4e0c9e5c10b51200b94183ea01ab60323/foxglove_sdk-0.34.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:06e671de5b3eb67c0bc78432c09ad38c83bbb4d4f42db5eda95eaf70e1cbdabd", size = 17936760, upload-time = "2026-12-18T22:32:48.929Z" },
+    { url = "https://files.pythonhosted.org/packages/10/3d/d0244b15c02d2e1f2dfd43df8132af8572291d2ec57e5eac41dba91b68a6/foxglove_sdk-0.34.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:56754fc598fbfa502a664dac340360c9aac1efdb3e61398e35ca8af39715d7d8", size = 16536993, upload-time = "2026-12-18T22:32:52.081Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/1a/c427266e9fe60ba8099ef0f352b6b6c5ae6b0e8da49d400b6fdcbe8828e5/foxglove_sdk-0.34.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:fe787505fdaa1e1847ca7bbf7f373ac88bcb2095be2a334ee7e5a40433de2b1d", size = 3814269, upload-time = "2026-12-18T22:32:54.21Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/19/72208f0b1b283486462e8d7a174ba0622007f2248fe8b7fd71106aad7872/foxglove_sdk-0.34.0-cp310-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:af09889e3c4f4e5ec3058389fe92bd548ec7ebbb4479967bbcf0d7f03f0b1d1b", size = 3303462, upload-time = "2026-12-18T22:32:55.79Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/02/131b437fbcb4aeaee23b1561a089d367a6ef130bbe82711cb0a0b4e9aeab/foxglove_sdk-0.34.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:2ca897777e38a04d8bbc176ad5f03d784a01b5a0f58e523f0bc44434090e7f7b", size = 3799074, upload-time = "2026-12-18T22:32:57.39Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/d0/6024bb8b7c2d32bde65b9ef24c44b91910a60785d075a35208819a6aa417/foxglove_sdk-0.34.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:c6adafa1cb8752fe4c48c24af39eaf70307ffaa371ec0882777b47e2f2cf106d", size = 19452802, upload-time = "2026-12-18T22:32:59.032Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/ff/efc01ba1835617272b36b674a803781a66e7b51cbbc18ca143618e467388/foxglove_sdk-0.34.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:6f763f86e063b1f94851451033cdf35d7551eec7b8043a76ae0a2c4bc96d0bb7", size = 19393249, upload-time = "2026-12-18T22:33:01.283Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/2e/5a45171de6fc8d5a17ac74cd9db1569baa3c2d3755e147ae32ee0417b68c/foxglove_sdk-0.34.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:cd880b43ba6153fcdcffc457286634d5f1ab0b29e3acab741a015c654b1e31fa", size = 3997712, upload-time = "2026-12-18T22:33:03.333Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/98/987a155f95b03726123dca520862af92171b5d32f5ff0659fb0799700c7d/foxglove_sdk-0.34.0-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:b91da4e4bff541e2c8f4dd31c73804e5d8cbcfb6f53cf8a515f859469976d421", size = 3534716, upload-time = "2026-12-18T22:33:05.005Z" },
+    { url = "https://files.pythonhosted.org/packages/13/5b/c1b5cdf8fc6aa18cc836a8333f89270da45d7357712ab6022275bd250790/foxglove_sdk-0.34.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:aee32b7044942f845e9f68c3b341323bc7886db158b599719350c892f5a42574", size = 4139212, upload-time = "2026-12-18T22:33:06.426Z" },
+    { url = "https://files.pythonhosted.org/packages/97/71/a791ef884bfd47a4f2c0132bdc07cf124bf4df81f24e9bb6e56f3f52276b/foxglove_sdk-0.34.0-cp310-abi3-pyemscripten_2026_0_wasm32.whl", hash = "sha256:599050ca1f188ac8abd825bd8c4baf147c9ea566d1aa76006faa01179251fc9f", size = 715809, upload-time = "2026-12-18T22:33:07.836Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/7b/49aa46d8926bebe339007d6a21163f69eed20bb23e9bfea9b95365eab48b/foxglove_sdk-0.34.0-cp310-abi3-win32.whl", hash = "sha256:162390db960848b9827c9619d0dab205fccf677bb3a5a63ec3b9b3ebb819c410", size = 2470946, upload-time = "2026-12-18T22:33:09.084Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/0d/bfbc7c80fc2e27dc175b3727e01579958f9ae3883ac4d9e9df2bd099896e/foxglove_sdk-0.34.0-cp310-abi3-win_amd64.whl", hash = "sha256:c5b65316cf056e15640b5f28e8645fce49c6138a038a6f5d5c270dcf8a9a50d4", size = 16785526, upload-time = "2026-12-18T22:33:10.925Z" },
 ]
 
 [[package]]

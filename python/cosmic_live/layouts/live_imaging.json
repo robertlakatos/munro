@@ -1,0 +1,125 @@
+{
+  "configById": {
+    "3D!scene": {
+      "followTf": "map",
+      "followMode": "follow-pose",
+      "cameraState": {
+        "perspective": true,
+        "distance": 9.0,
+        "phi": 55.0,
+        "thetaOffset": 35.0,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          1.4
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.05,
+        "far": 5000
+      },
+      "topics": {
+        "/scene/structures": {
+          "visible": true
+        },
+        "/scene/pods": {
+          "visible": true
+        },
+        "/maps/muon": {
+          "visible": true,
+          "colorField": "excess",
+          "colorMode": "gradient",
+          "gradient": [
+            "#cce3fd",
+            "#0e3d7e"
+          ],
+          "minValue": -0.03,
+          "maxValue": 0.06
+        }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "instanceId": "grid",
+          "visible": true,
+          "frameId": "map",
+          "size": 18.0,
+          "divisions": 20
+        }
+      },
+      "transforms": {},
+      "scene": {}
+    },
+    "Image!c01": {
+      "imageMode": {
+        "imageTopic": "/pods/c01/transmission"
+      }
+    },
+    "Image!c02": {
+      "imageMode": {
+        "imageTopic": "/pods/c02/transmission"
+      }
+    },
+    "Plot!rates": {
+      "title": "Muon rate per pod [Hz]",
+      "paths": [
+        {
+          "value": "/pods/c01/rates.muon_rate_hz",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "c01"
+        },
+        {
+          "value": "/pods/c02/rates.muon_rate_hz",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "c02"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp"
+    },
+    "RawMessages!status": {
+      "topicPath": "/demo/status",
+      "diffEnabled": false,
+      "expansion": "all"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "splitPercentage": 60,
+    "first": "3D!scene",
+    "second": {
+      "direction": "column",
+      "splitPercentage": 55,
+      "first": {
+        "direction": "row",
+        "first": "Image!c01",
+        "second": "Image!c02"
+      },
+      "second": {
+        "direction": "row",
+        "first": "Plot!rates",
+        "second": "RawMessages!status"
+      }
+    }
+  }
+}

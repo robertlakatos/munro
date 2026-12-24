@@ -83,6 +83,10 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "ros2/cosmic_viewer/layouts/munro_demo.json",
     "docs/guides/viewer.md",
     "docs/guides/isaac_sim_quickstart.md",
+    "python/cosmic_live/pyproject.toml",
+    "python/cosmic_live/layouts/live_imaging.json",
+    "python/cosmic_live/layouts/live_field.json",
+    "docs/guides/live_demo.md",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus

@@ -1,0 +1,121 @@
+{
+  "configById": {
+    "3D!field": {
+      "followTf": "map",
+      "followMode": "follow-pose",
+      "cameraState": {
+        "perspective": true,
+        "distance": 420.0,
+        "phi": 55.0,
+        "thetaOffset": 35.0,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.05,
+        "far": 5000
+      },
+      "topics": {
+        "/scene/pods": {
+          "visible": true
+        },
+        "/maps/moisture": {
+          "visible": true,
+          "colorField": "theta_m3_m3",
+          "colorMode": "gradient",
+          "gradient": [
+            "#cce3fd",
+            "#0e3d7e"
+          ],
+          "minValue": 0.05,
+          "maxValue": 0.35
+        },
+        "/maps/neutron_trail": {
+          "visible": true
+        },
+        "/sim/truth/soil_moisture": {
+          "visible": false,
+          "colorField": "theta_m3_m3",
+          "colorMode": "gradient",
+          "gradient": [
+            "#cce3fd",
+            "#0e3d7e"
+          ],
+          "minValue": 0.05,
+          "maxValue": 0.35
+        }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "instanceId": "grid",
+          "visible": true,
+          "frameId": "map",
+          "size": 840.0,
+          "divisions": 20
+        }
+      },
+      "transforms": {},
+      "scene": {}
+    },
+    "Plot!neutron": {
+      "title": "Neutron rate [Hz]",
+      "paths": [
+        {
+          "value": "/pods/c01/rates.neutron_rate_hz",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "c01"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "xAxisVal": "timestamp"
+    },
+    "Image!c01": {
+      "imageMode": {
+        "imageTopic": "/pods/c01/transmission"
+      }
+    },
+    "RawMessages!status": {
+      "topicPath": "/demo/status",
+      "diffEnabled": false,
+      "expansion": "all"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "splitPercentage": 65,
+    "first": "3D!field",
+    "second": {
+      "direction": "column",
+      "splitPercentage": 40,
+      "first": "Plot!neutron",
+      "second": {
+        "direction": "column",
+        "first": "Image!c01",
+        "second": "RawMessages!status"
+      }
+    }
+  }
+}
