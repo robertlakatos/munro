@@ -1,0 +1,20 @@
+[project]
+name = "cosmic-analysis"
+version = "0.1.0"
+description = "Munro onboard-style analysis of raw detector records: muon telescope histograms against the open sky, neutron rate trails, heat-map rendering (no ROS, no simulation truth)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "cosmic-core",
+    "cosmic-emulator",
+    "numpy>=1.26",
+]
+
+[tool.uv.sources]
+cosmic-core = { workspace = true }
+cosmic-emulator = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"

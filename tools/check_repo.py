@@ -64,6 +64,7 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "python/cosmic_scene/pyproject.toml",
     "python/cosmic_emulator/pyproject.toml",
     "python/cosmic_planner/pyproject.toml",
+    "python/cosmic_analysis/pyproject.toml",
     "tools/build_tables.py",
     "assets/cosmic_v0/cosmic_pod_v0.usda",
     "scenes/README.md",
