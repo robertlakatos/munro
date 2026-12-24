@@ -136,6 +136,7 @@ dependencies = [
     { name = "cosmic-emulator" },
     { name = "cosmic-scene" },
     { name = "numpy" },
+    { name = "trimesh" },
 ]
 
 [package.metadata]
@@ -144,6 +145,7 @@ requires-dist = [
     { name = "cosmic-emulator", editable = "cosmic_emulator" },
     { name = "cosmic-scene", editable = "cosmic_scene" },
     { name = "numpy", specifier = ">=1.26" },
+    { name = "trimesh", specifier = ">=5.2" },
 ]
 
 [[package]]

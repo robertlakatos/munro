@@ -305,8 +305,8 @@ class DensityMapper:
         height_m = self.structure.height_m - z0
         x = x0 + slope_x[part.valid] * height_m
         y = y0 + slope_y[part.valid] * height_m
-        _splat(self.grid, x, y, part.residual[part.valid] * part.weight[part.valid], sums)
-        _splat(self.grid, x, y, part.weight[part.valid], weights)
+        splat(self.grid, x, y, part.residual[part.valid] * part.weight[part.valid], sums)
+        splat(self.grid, x, y, part.weight[part.valid], weights)
         return sums, weights
 
     def add(
@@ -332,7 +332,7 @@ class DensityMapper:
         return values, weights
 
 
-def _splat(grid: GridSpec, x: FloatArray, y: FloatArray, values: FloatArray, target: FloatArray) -> None:
+def splat(grid: GridSpec, x: FloatArray, y: FloatArray, values: FloatArray, target: FloatArray) -> None:
     """Add values at points to the four nearest cell centres (bilinear weights); points outside are dropped."""
     fx = (x - grid.origin_x_m) / grid.cell_m - 0.5
     fy = (y - grid.origin_y_m) / grid.cell_m - 0.5
