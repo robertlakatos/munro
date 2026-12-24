@@ -21,7 +21,7 @@ Add one entry per question. The user answers here or in the linked issue.
 - Options: (a) do not commit tables; they are rebuilt by `tools/build_tables.py` (T06) and published as release assets; (b) commit them under a dedicated folder (e.g. `physics/tables/`) and un-ignore it; (c) store them with Git LFS.
 - Recommendation: (a) while tables are small and fully reproducible from our own code; revisit in T06.
 - Temporary choice in code (marked `# QUESTION(Q02)` in `.gitignore`): T00 rule as written.
-- Answer:
+- Answer: (a), decided by the agent under the user's delegation of 2026-12-24 (T06). The tables under `tables/` are not committed: `tools/build_tables.py` rebuilds them byte for byte from our own code and the checksummed PDG files (Q27), and CI rebuilds them in every run.
 
 ## Q03 – Domain of the seed-derivation proof (T02, 2026-12-23)
 - Question: spec §3/§7 declare `rng_seed` as `uint64`; T02 proves injectivity of the stream-key packing only for `seed < 2^32` (16 + 16 + 32 bits). Which is right?
@@ -106,7 +106,7 @@ Add one entry per question. The user answers here or in the linked issue.
 - Options: (a) placeholders now: the skirt is a 10 mm aluminium ring (r 0.240–0.250 m, z 0–0.060 m) whose bottom face is the annular foot, and the grip band is a 6 mm aluminium ring outside the shell (r 0.250–0.256 m, z 0.42–0.48 m); replace them when the robot team decides; (b) leave skirt and band out until then.
 - Recommendation: (a). The parts add ≈ 4 kg of aluminium and do not touch the view upward. All solids are watertight and touch their neighbours only at faces, so ray crossings pair up.
 - Temporary choice in code (marked `QUESTION(Q15)` in `cosmic_scene/assets/pod.py`): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q16 – Soil-moisture raster format and terrain conventions (T04, 2026-12-23)
 - Question: spec §6 asks for "a single-band raster of volumetric water content (m³/m³), aligned to the terrain" but defines no file format and no georeference. It also does not say whether the raster is mandatory, which prim is the terrain, or which prim is the "stage root prim" for `cosmic:environmentConfig` (§7).
@@ -114,88 +114,130 @@ Add one entry per question. The user answers here or in the linked issue.
 - Further conventions in code: a terrain is any prim that carries one of the terrain attributes; `cosmic:soilMoistureDefault`, `cosmic:soilBulkDensity_kg_m3` and `cosmic:latticeWater_kg_kg` are required on it; the raster is optional and must lie inside the terrain's own xy extent with the cell size given by `cosmic:soilMoistureMapResolution_m`; the "stage root prim" is the default prim.
 - Recommendation: (a) for v0, written into spec §6 with the next interface change; (b) only if real field data arrive as GeoTIFF (a converter can then produce (a)).
 - Temporary choice in code (marked `QUESTION(Q16)` in `cosmic_scene/raster.py`): (a) and the conventions above.
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q17 – Material of people in the test scenes (T04, 2026-12-23)
 - Question: `person_near_detector` and `crowd` need a body material, but the library of spec §6 has no tissue entry.
 - Options: (a) `water` (a body is ≈ 60–70 % water; soft tissue has a density of ≈ 1.03 g/cm³ and ≈ 10 % hydrogen by mass, close to water's 11.2 %); (b) add an ICRU soft-tissue entry to the library, which is an interface change (spec §6, minor version, ADR).
 - Recommendation: (a) for the v0 test scenes; consider (b) with the neutron model in T05/T06 if the hydrogen difference matters.
 - Temporary choice in code (marked `QUESTION(Q17)` in `cosmic_scene/scenes.py`): (a), a water cylinder of radius 0.11 m and height 1.75 m (≈ 66 kg).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q18 – Total or kinetic energy in the muon flux formula (T05, 2026-12-23)
 - Question: Guan et al. (2015) write the flux as a function of "the muon energy in GeV", without saying whether it is total or kinetic energy. The difference (0.106 GeV) matters below a few GeV.
 - Options: (a) total energy E, as in the Gaisser formula this fit extends (PDG Eq. 30.4); transport converts with T = E − m_μc²; (b) kinetic energy.
 - Recommendation: (a). The Gaisser form is a high-energy formula, where both readings agree. T10 compares the low-energy end with measured spectra.
 - Temporary choice in code (marked `QUESTION(Q18)` in `formal/MunroFormal/Phys/Muon.lean`; T06 copies the marker): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q19 – Name of the muon generator (T05, 2026-12-23)
 - Question: the spec §7 example uses `muon_generator: "ecomug_sea_level"`, while the allowed names are defined in `docs/physics_models.md`. EcoMug is a third-party generator, but ADR-0005 requires our own implementation, here of Guan et al. (2015).
 - Options: (a) canonical name `guan2015_sea_level`; accept `ecomug_sea_level` as an alias for the same model in interface 0.3.0, and change the spec example and the test scenes with the next interface change; (b) keep the name `ecomug_sea_level`; (c) change the example now (an interface edit).
 - Recommendation: (a). It keeps every 0.3.0 file valid and stops implying that EcoMug is used.
 - Temporary choice (documented in `docs/physics_models.md` §2.1; T06 implements it): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q20 – Altitude and latitude dependence of the muon flux (T05, 2026-12-23)
 - Question: the task card asks for altitude and latitude handling of the muon source. Guan et al. (2015) is a sea-level parametrisation, and none of the sources read gives a low-altitude or geomagnetic correction for muons.
 - Options: (a) no correction in v0; a site normalisation factor flagged `needs_measurement`, set from an open-sky calibration run (T10); (b) find and verify a published altitude parametrisation in T10 and add it as a new model version.
 - Recommendation: (a) now and (b) in T10. The default site (150 m, 47.5° N) is close to sea-level conditions.
 - Temporary choice (`docs/physics_models.md` §2.2): (a). `site.altitude_m` and `site.latitude_deg` are not applied to muons, and `cosmic_ray.intensity_scale` scales only neutrons.
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q21 – Pressure correction: direction and attenuation length (T05, 2026-12-23)
 - Question: Zreda et al. (2012), Eq. 5, give f_P = exp((P₀ − P)/L) and say the raw count is multiplied by it. That contradicts their Sect. 2.1, where intensity falls with pressure. The corrigendum fixes only figure captions. L "varies progressively between ∼128 g cm⁻² at high latitudes and 142 g cm⁻² at the equator" (Desilets and Zreda 2003, not read).
 - Options: direction: (a) use exp((P₀ − P)/L) as the *forward* factor on the expected rate, which matches the physical statement; (b) the literal reading. Value: (c) L = 135 g/cm², the midpoint, flagged `needs_measurement`; (d) a latitude-dependent L from Desilets and Zreda (2003) once that paper has been read.
 - Recommendation: (a) and (c). Over the ±30 hPa of ordinary weather, 128 or 142 instead of 135 changes f_P by about 1.5 %.
 - Temporary choice in code (marked `QUESTION(Q21)` in `formal/MunroFormal/Phys/Neutron.lean`): (a) and (c).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q22 – Reference humidity of N₀ (T05, 2026-12-23)
 - Question: the water-vapour factor 1 + 0.0054 (ρ_v − ρ_v,ref) needs a reference humidity, but the environment file has only the current `atmosphere.absolute_humidity_g_m3`.
 - Options: (a) ρ_v,ref = 0 g/m³, so `neutron.n0_counts_per_hour` refers to dry air; (b) a new key `atmosphere.reference_absolute_humidity_g_m3`, which is an interface change.
 - Recommendation: (a) for v0. It keeps the interface unchanged, and a measured N₀ can be converted to dry air with the same factor.
 - Temporary choice in code (marked `QUESTION(Q22)` in `formal/MunroFormal/Phys/Vectors.lean`): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q23 – Dependence of the neutron signal on detector height (T05, 2026-12-23)
 - Question: the spec indexes the neutron kernel by detector height (0.1–1.5 m), but no source read quantifies how count rate or footprint change with height. Köhli et al. (2015) simulated a detector at 2 m.
 - Options: (a) height factor 1 and a height-independent footprint on [0.1, 1.5] m, flagged `needs_measurement`, with the height kept as a table axis; outside the range, clamp to the nearest end and warn once per pod; (b) raise an error outside the range; (c) wait for a source or measurement.
 - Recommendation: (a). The table axis stays in place for measured or simulated values, and pods lifted briefly do not stop the emulator.
 - Temporary choice (`docs/physics_models.md` §4.5 and §4.6; T06 marks it in code): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q24 – Sources that could not be read (T05, 2026-12-23)
 - Question: Desilets et al. (2010) and Rosolem et al. (2013) returned HTTP 403. Lynch and Dahl (1991) and Desilets and Zreda (2003) were not attempted (paywalled or not needed). Their content is used only as restated in accessible papers (Zreda et al. 2012, Schrön et al. 2017, PDG), and the restating paper is cited each time.
 - Options: (a) accept the restatements; (b) the user supplies copies through institutional access, and T10 re-checks the numbers against the originals.
 - Recommendation: (b) for T10; (a) until then.
 - Temporary choice: (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q25 – Validity range of the Highland formula (T05, 2026-12-23)
 - Question: the PDG 2024 (and 2020) review gives no numeric validity range in x/X₀ for Eq. 34.16. The original (Lynch and Dahl 1991) was not read.
 - Options: (a) use the formula wherever its bracket is positive (t/β² > e^{−1/0.038}), set θ₀ = 0 below that, and validate thin and thick scatterers in T10; (b) read Lynch and Dahl (1991) and adopt their range.
 - Recommendation: (a) now, (b) in T10.
 - Temporary choice in code (`formal/MunroFormal/Phys/Muon.lean`, `highland`): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q26 – Materials without their own PDG muon table (T05, 2026-12-23)
 - Question: the PDG muon tables have no entry for `soil_dry`, `lif_zns_scintillator`, `lifepo4_battery` or exactly `steel` and `fr4_pcb`.
 - Options: (a) proxies: steel → iron, fr4_pcb → G10, and for soil_dry, lifepo4_battery (both → standard rock) and lif_zns_scintillator (→ LiF) the proxy range scaled by the Z/A ratio, the leading dependence of the Bethe equation (PDG Eq. 34.5); (b) compute our own tables from the Bethe equation and the radiative cross sections (a much larger task).
 - Recommendation: (a), flagged as estimates. These materials are thin or have densities close to their proxies; the spec already marks them ≈.
 - Temporary choice (`docs/physics_models.md` §3.2; T06 implements and marks it): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q27 – Redistribution of the PDG muon tables (T05, 2026-12-23)
 - Question: may the PDG `muE_*.txt` files be committed to this public repository? Their licence was not checked.
 - Options: (a) do not commit them; T06 downloads the 2024 files and checks the SHA-256 sums listed in `docs/physics_models.md` §3.2; (b) commit them once their licence allows it.
 - Recommendation: (a). It is reproducible and needs no licence decision.
 - Temporary choice: (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
 
 ## Q28 – Unit of soil moisture in the footprint functions (T05, 2026-12-23)
 - Question: Schrön et al. (2017) say their default unit is volumetric percent. Their Appendix A refers to Köhli et al. (2015), Appendix A, which states "g/m³ and m³/m³", and the fitted exponents only make sense for a fraction.
 - Options: (a) θ in m³/m³ and h in g/m³; (b) volumetric percent.
 - Recommendation: (a). With (a) the generated R86 (97–214 m) and D86 (≈ 89 cm in dry soil) agree with the ranges the papers report. With (b) the exponentials vanish.
 - Temporary choice in code (marked `QUESTION(Q28)` in `formal/MunroFormal/Phys/Neutron.lean`): (a).
-- Answer:
+- Answer: recommendation accepted (user, 2026-12-24).
+
+## Q29 – Lower energy limit of the muon source (T06, 2026-12-24)
+- Question: the flux formula uses the total energy (Q18), but the default `cosmic_ray.muon_energy_min_gev` is 0.1 GeV, below the muon mass of 0.10566 GeV. What is the lower limit of generation?
+- Options: (a) max(`muon_energy_min_gev`, m_μc²); (b) read the configured limit as kinetic energy; (c) reject configurations below m_μc².
+- Recommendation: (a). It keeps the environment file valid and changes the plane rate by 0.2 % (134.06 instead of 134.33 m⁻² s⁻¹).
+- Temporary choice in code (marked `QUESTION(Q29)` in `python/cosmic_emulator/src/cosmic_emulator/muon_source.py`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q30 – Where the tables are found, and the neutron kernel table (T06, 2026-12-24)
+- Question: spec §7 names the tables by relative paths (`tables/neutron_kernel_v0.h5`) without saying relative to what. The reference backend also evaluates the footprint model directly, so it does not need the kernel table.
+- Options: (a) relative to the environment file first, then to a tables root (CLI `--tables-root`, default the working directory); the kernel table is built and version-checked, used by the fast backend (T09); (b) relative to the environment file only; (c) relative to the repository root only.
+- Recommendation: (a). The test scenes keep their environment files unchanged, and one `tables/` folder at the repository root serves every scene.
+- Temporary choice in code (marked `QUESTION(Q30)` in `python/cosmic_emulator/src/cosmic_emulator/loader.py`): (a). A missing or stale kernel table is logged as a warning by the reference backend.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q31 – Housekeeping values without a model: relative humidity and SiPM bias (T06, 2026-12-24)
+- Question: `DetectorHousekeeping` has `relative_humidity` and `sipm_bias_v`. The environment file gives absolute humidity and temperature, but converting them needs a saturation vapour pressure formula, and the WMO guide that defines one could not be read (its page did not render). The SiPM bias is a hardware value.
+- Options: (a) `relative_humidity` = NaN (unknown, the ROS convention for missing values) and `sipm_bias_v` = 0.0, both logged as not simulated; (b) a Magnus-type formula quoted from memory; (c) a new configuration key.
+- Recommendation: (a) until a readable source for the saturation formula is found (T10). (b) would be invented physics, and (c) changes a frozen interface.
+- Temporary choice in code (marked `QUESTION(Q31)` in `emulator.py` and `tables.py`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q32 – Generation plane of the muons and the pods' own geometry (T06, 2026-12-24)
+- Question: `docs/physics_models.md` §2.4 places the source plane "above everything that can shield the pod" and leaves the choice of the plane to T06. Spec §1 and Q09 say the emulator includes each pod's own geometry at its pose.
+- Options: (a) generate on a horizontal plane through the top of the tracker, covering every line that crosses the top plane up to θ_max, and trace each line upward through the scene; place the pod asset at every capsule's pose as part of the scene; (b) one plane above the whole scene.
+- Recommendation: (a). The sky flux is uniform over horizontal planes, so (a) samples the same lines as (b) but with a 0.3 m² instead of a ≥ 36 m² plane, which is about 100 times faster. Pods then shadow each other like other objects.
+- Temporary choice in code (marked `QUESTION(Q32)` in `python/cosmic_emulator/src/cosmic_emulator/emulator.py`): (a); §2.4 of the model document now says so.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q33 – `event_id` of truth messages without an event (T06, 2026-12-24)
+- Question: spec §5 says `MuonTruth.event_id` "matches MuonEvent.event_id". Muons that are absorbed in the scene, or that give no 3-plane coincidence after scattering and thresholds, have truth but no event.
+- Options: (a) events count 0, 1, 2, … without gaps; truth without an event uses 2⁶³ + its own counter; (b) one counter for both, so the event stream has gaps; (c) no truth for muons without an event.
+- Recommendation: (a). With (b) onboard software could count absorbed muons from the gaps, which leaks simulation truth (CLAUDE.md §5 rule 8). With (c) `reached_detector = false` would never appear.
+- Temporary choice in code (marked `QUESTION(Q33)` in `emulator.py`): (a). Truth is published for every muon whose straight line crosses all three planes.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q34 – Timing of housekeeping, neutron truth and the reported rates (T06, 2026-12-24)
+- Question: spec §5 gives "1 Hz" for housekeeping and neutron truth and defines `muon_rate_hz` as the "raw coincidence rate over the last second", without saying which clock.
+- Options: (a) publish at simulated seconds 0, 1, 2, …; rates are counts since the previous housekeeping message divided by the exposure time in between, i.e. physical rates as on the real detector; (b) rates per simulated second, i.e. `time_acceleration` times higher.
+- Recommendation: (a). The real detector reports physical rates, and `time_acceleration` = 1 there.
+- Temporary choice in code (marked `QUESTION(Q34)` in `emulator.py`): (a). The first step of a run starts the exposure clock and produces no events.
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).

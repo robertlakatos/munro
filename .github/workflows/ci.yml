@@ -49,6 +49,10 @@ jobs:
     env:
       UV_PYTHON_DOWNLOADS: never # use the Python 3.12 of ROS 2 Jazzy, set up below
       HYPOTHESIS_PROFILE: ci
+      # T06: the PDG muon tables are downloaded once per cache key and checked against their SHA-256
+      # (docs/physics_models.md section 3.2); a missing table fails the emulator tests instead of skipping.
+      MUNRO_PDG_CACHE: ${{ github.workspace }}/.pdg-cache
+      MUNRO_REQUIRE_TABLES: "1"
     steps:
       - uses: actions/checkout@v7
 
@@ -66,16 +70,39 @@ jobs:
         run: uv sync --locked
 
       - name: ruff check
-        run: uv run ruff check . ../tools/mutation_score.py
+        run: uv run ruff check . ../tools/mutation_score.py ../tools/build_tables.py
 
       - name: ruff format --check
-        run: uv run ruff format --check . ../tools/mutation_score.py
+        run: uv run ruff format --check . ../tools/mutation_score.py ../tools/build_tables.py
 
       - name: mypy --strict
         run: uv run mypy
 
+      - name: Cache the PDG muon tables
+        uses: actions/cache@v6
+        with:
+          path: .pdg-cache
+          key: pdg-muon-tables-2024-${{ hashFiles('python/cosmic_emulator/src/cosmic_emulator/pdg.py') }}
+
+      - name: Build the emulator tables (twice, byte-identical)
+        run: |
+          uv run python ../tools/build_tables.py --out ../tables
+          uv run python ../tools/build_tables.py --offline --out "$RUNNER_TEMP/tables"
+          cmp ../tables/muon_emin_v0.h5 "$RUNNER_TEMP/tables/muon_emin_v0.h5"
+          cmp ../tables/muon_response_v0.h5 "$RUNNER_TEMP/tables/muon_response_v0.h5"
+          cmp ../tables/neutron_kernel_v0.h5 "$RUNNER_TEMP/tables/neutron_kernel_v0.h5"
+
       - name: pytest with branch coverage (>= 90 %)
         run: uv run pytest --cov --cov-branch --cov-report=term-missing
+
+      # CLAUDE.md section 7 determinism gate: two runs with the same seed give byte-identical recordings.
+      - name: Emulator determinism (two runs, byte-identical)
+        run: |
+          for run in a b; do
+            uv run cosmic-emulate --scene ../scenes/slab_void/scene.usda --poses ../tests/poses/two_pods_static.csv \
+              --duration-s 5 --tables-root .. --log-level WARNING --out "$RUNNER_TEMP/run_$run.parquet"
+          done
+          cmp "$RUNNER_TEMP/run_a.parquet" "$RUNNER_TEMP/run_b.parquet"
 
       # T04: assets and scenes are generated files; regenerating them must give no difference.
       - name: Regenerate assets and test scenes
