@@ -61,3 +61,39 @@ jobs:
           name: mutmut-${{ matrix.package }}
           path: python/${{ matrix.package }}/mutants/mutmut-cicd-stats.json
           if-no-files-found: ignore
+
+  # Slow acceptance runs of the live mapping demo (T13): the imaging and field maps must find the void and
+  # the soil moisture (python/cosmic_live/tests/test_acceptance.py).
+  live-demo-acceptance:
+    name: live demo acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: python
+    env:
+      UV_PYTHON_DOWNLOADS: never
+      MUNRO_SLOW: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
+
+      - name: Install the locked workspace
+        run: uv sync --locked
+
+      - name: Build the tables
+        run: uv run --no-sync python ../tools/build_tables.py --out ../tables
+
+      - name: Run the acceptance tests
+        env:
+          MUNRO_TABLES_ROOT: ${{ github.workspace }}/tables
+        run: uv run --no-sync pytest cosmic_live/tests/test_acceptance.py -q --no-cov -p no:cacheprovider

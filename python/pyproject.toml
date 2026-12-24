@@ -2,7 +2,7 @@
 # shared tool configuration and the development dependencies, and has no package of its own.
 
 [tool.uv.workspace]
-members = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner", "cosmic_analysis"]
+members = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner", "cosmic_analysis", "cosmic_live"]
 
 [tool.uv.sources]
 cosmic-core = { workspace = true }
@@ -10,6 +10,7 @@ cosmic-scene = { workspace = true }
 cosmic-emulator = { workspace = true }
 cosmic-planner = { workspace = true }
 cosmic-analysis = { workspace = true }
+cosmic-live = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -18,6 +19,7 @@ dev = [
     "cosmic-emulator[warp]",
     "cosmic-planner",
     "cosmic-analysis",
+    "cosmic-live",
     "hypothesis>=6.177",
     "mutmut>=3.10",
     "mypy>=2.5",
@@ -36,7 +38,7 @@ default-groups = ["dev"]
 line-length = 120
 # Python 3.12 is both the ROS 2 Jazzy system Python and the Isaac Sim 6.2 interpreter (QUESTIONS.md Q07).
 target-version = "py312"
-src = ["cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests", "cosmic_emulator/src", "cosmic_emulator/tests", "cosmic_planner/src", "cosmic_planner/tests", "cosmic_analysis/src", "cosmic_analysis/tests"]
+src = ["cosmic_core/src", "cosmic_core/tests", "cosmic_scene/src", "cosmic_scene/tests", "cosmic_emulator/src", "cosmic_emulator/tests", "cosmic_planner/src", "cosmic_planner/tests", "cosmic_analysis/src", "cosmic_analysis/tests", "cosmic_live/src", "cosmic_live/tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RUF", "D", "PT", "PL", "TRY", "PERF", "S"]
@@ -53,6 +55,7 @@ ignore = [
 "cosmic_emulator/**" = ["RUF001", "RUF002", "RUF003"]
 "cosmic_planner/**" = ["RUF001", "RUF002", "RUF003"]
 "cosmic_analysis/**" = ["RUF001", "RUF002", "RUF003"]
+"cosmic_live/**" = ["RUF001", "RUF002", "RUF003"]
 "../physics/validation/**" = ["RUF001", "RUF002", "RUF003"]
 "../tools/make_golden.py" = ["RUF001", "RUF002", "RUF003"]
 "../tools/validation_report.py" = ["RUF001", "RUF002", "RUF003"]
@@ -78,6 +81,8 @@ files = [
     "cosmic_planner/tests",
     "cosmic_analysis/src",
     "cosmic_analysis/tests",
+    "cosmic_live/src",
+    "cosmic_live/tests",
     "../tools/build_tables.py",
     "../tools/make_golden.py",
     "../tools/validation_report.py",
@@ -93,6 +98,7 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/cosmic_emulator/src",
     "$MYPY_CONFIG_FILE_DIR/cosmic_planner/src",
     "$MYPY_CONFIG_FILE_DIR/cosmic_analysis/src",
+    "$MYPY_CONFIG_FILE_DIR/cosmic_live/src",
     "$MYPY_CONFIG_FILE_DIR",
     "$MYPY_CONFIG_FILE_DIR/../physics/validation",
 ]
@@ -113,14 +119,14 @@ ignore_errors = true
 
 # --- pytest ----------------------------------------------------------------
 [tool.pytest.ini_options]
-testpaths = ["cosmic_core/tests", "cosmic_scene/tests", "cosmic_emulator/tests", "cosmic_planner/tests", "cosmic_analysis/tests"]
+testpaths = ["cosmic_core/tests", "cosmic_scene/tests", "cosmic_emulator/tests", "cosmic_planner/tests", "cosmic_analysis/tests", "cosmic_live/tests"]
 addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib"]
 xfail_strict = true
 
 # --- coverage --------------------------------------------------------------
 [tool.coverage.run]
 branch = true
-source_pkgs = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner", "cosmic_analysis"]
+source_pkgs = ["cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner", "cosmic_analysis", "cosmic_live"]
 
 [tool.coverage.report]
 fail_under = 90
