@@ -1,0 +1,613 @@
+"""The emulator core: (scene, capsule poses, time step) → raw detector records (spec sections 3 and 5).
+
+One :class:`Emulator` serves every capsule of the environment file (ADR-0003). Each call of
+:meth:`Emulator.step` covers the simulation time since the previous call; the physical exposure runs
+``time_acceleration`` times faster (spec section 3). Per capsule and step:
+
+* **muons** (``docs/physics_models.md`` sections 2-3, 5.1): the number crossing the generation plane is
+  Poisson with mean A · rate · exposure; each is sampled, traced upward through the scene, absorbed if
+  its kinetic energy is below the energy needed, scattered (Highland) and turned into tracker hits;
+* **neutrons** (section 4, 5.2): pulses are Poisson with the expected rate at the module position;
+* **housekeeping** and **neutron truth** once per simulated second.
+
+The generation plane is horizontal, through the highest corner of the top plane's active volume, and
+covers every line that crosses that volume for zenith angles up to θ_max: the projection of the
+volume enlarged by its height times tan θ_max. Muons are generated at the detector instead of on a
+plane above the scene (section 2.4): the sky flux is uniform over horizontal planes, so this samples
+the same lines, and the scene enters through the opacity along each line (QUESTIONS.md Q32).
+
+Record ids: ``MuonEvent.event_id`` and ``NeutronPulse.pulse_id`` count from 0 per capsule without gaps.
+A ``MuonTruth`` of a muon that gave no event (absorbed, or no 3-plane coincidence after scattering
+and thresholds) carries ``TRUTH_ONLY_ID_BASE`` plus its own counter, so truth never leaks into the
+gaps of the event stream (QUESTIONS.md Q33).
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from fractions import Fraction
+from typing import Final
+
+import numpy as np
+import numpy.typing as npt
+
+from cosmic_core.config import EnvironmentConfig
+from cosmic_core.frames import CAPSULE_FOOTPRINT, MUON_DETECTOR_LINK, NEUTRON_DETECTOR_LINK, translation_m
+from cosmic_core.rng import make_generator
+from cosmic_core.units import NS_PER_S
+from cosmic_emulator import detector, neutron_field, records, transport
+from cosmic_emulator.geometry import RayScene, Solid, placed
+from cosmic_emulator.models import muon
+from cosmic_emulator.muon_source import MuonSource
+from cosmic_emulator.poses import Pose
+from cosmic_emulator.tables import DetectorResponse, EnergyThresholdTables
+from cosmic_scene.raster import MoistureRaster
+from cosmic_scene.usd import GeometryPrim, Scene
+
+FloatArray = npt.NDArray[np.float64]
+
+LOGGER: Final = logging.getLogger("cosmic_emulator")
+
+#: Accepted values of ``cosmic_ray.muon_generator`` (section 2.1; QUESTIONS.md Q19).
+MUON_GENERATORS: Final = ("guan2015_sea_level", "ecomug_sea_level")
+#: QUESTION(Q33): ids of truth messages without an event.
+TRUTH_ONLY_ID_BASE: Final = 1 << 63
+#: Rays start this far above the generation plane, so the own tracker surface (float32 vertices) is not hit.
+RAY_START_OFFSET_M: Final = 1.0e-6
+DOWNWARD: Final = np.array([0.0, 0.0, -1.0])
+PS_PER_S: Final = 1.0e12
+MM_PER_M: Final = 1000.0
+#: QUESTION(Q31): relative humidity is not computed without a cited saturation formula.
+RELATIVE_HUMIDITY_UNKNOWN: Final = math.nan
+#: QUESTION(Q34): housekeeping and neutron truth at every simulated second; rates per exposure second.
+HOUSEKEEPING_PERIOD_NS: Final = NS_PER_S
+
+
+@dataclass
+class _CapsuleState:
+    """Per-capsule streams and counters."""
+
+    capsule_id: str
+    source_rng: np.random.Generator
+    transport_rng: np.random.Generator
+    detector_rng: np.random.Generator
+    neutron_rng: np.random.Generator
+    pulse_rng: np.random.Generator
+    next_event_id: int = 0
+    next_truth_only_id: int = TRUTH_ONLY_ID_BASE
+    next_pulse_id: int = 0
+    events_since_housekeeping: int = 0
+    pulses_since_housekeeping: int = 0
+    exposure_at_housekeeping_ns: int = 0
+    warned: set[str] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class EmulatorTables:
+    """The tables the reference backend needs."""
+
+    energy_threshold: EnergyThresholdTables
+    response: DetectorResponse
+
+
+class Emulator:
+    """CPU reference implementation of the detector emulator."""
+
+    def __init__(
+        self,
+        config: EnvironmentConfig,
+        scene: Scene,
+        tables: EmulatorTables,
+        *,
+        pod_prims: Sequence[GeometryPrim] = (),
+        raster: MoistureRaster | None = None,
+    ) -> None:
+        """Prepare the static scene, the muon source and one set of random streams per capsule.
+
+        Args:
+            config: the environment file.
+            scene: the loaded USD scene (static solids and terrain).
+            tables: energy-threshold and detector-response tables.
+            pod_prims: geometry of the pod asset in ``capsule_footprint``; placed at every pod's pose so
+                pods shadow muons like other scene objects (QUESTIONS.md Q09, Q32).
+            raster: the soil-moisture raster of the terrain, if any.
+
+        Raises:
+            ValueError: if the muon generator is unknown.
+        """
+        if config.cosmic_ray.muon_generator not in MUON_GENERATORS:
+            raise ValueError(f"unknown muon_generator {config.cosmic_ray.muon_generator!r}; allowed {MUON_GENERATORS}")
+        self.config = config
+        self.tables = tables
+        self.acceleration = Fraction(config.simulation.time_acceleration)
+        self.theta_max_rad = math.radians(config.cosmic_ray.muon_theta_max_deg)
+        self.source = MuonSource(
+            self.theta_max_rad, config.cosmic_ray.muon_energy_min_gev, config.cosmic_ray.muon_energy_max_gev
+        )
+        self.boxes = detector.bar_boxes()
+        self.static_solids: tuple[Solid, ...] = RayScene.from_prims(scene.geometry).solids
+        for prim in scene.geometry:
+            if prim.material is None:
+                LOGGER.warning(
+                    "prim %s has no usable cosmic:materialId; treated as air (spec section 6, rule 3)", prim.path
+                )
+        self.pod_solids: tuple[Solid, ...] = RayScene.from_prims(pod_prims).solids
+        self.soil: neutron_field.SoilModel | None = None
+        self.terrain_paths: set[str] = set()
+        if scene.terrains:
+            terrain = scene.terrains[0]
+            if len(scene.terrains) > 1:
+                LOGGER.warning(
+                    "scene has %d terrain prims; the neutron model uses %s", len(scene.terrains), terrain.path
+                )
+            self.soil = neutron_field.SoilModel.from_terrain(terrain, raster)
+            self.terrain_paths = {terrain.path}
+        else:
+            LOGGER.warning("scene has no terrain prim with soil attributes; neutron emulation is disabled")
+        seed = config.simulation.rng_seed
+        self.capsules = {
+            capsule_id: _CapsuleState(
+                capsule_id,
+                make_generator(seed, "muon_source", capsule_id),
+                make_generator(seed, "muon_transport", capsule_id),
+                make_generator(seed, "muon_detector", capsule_id),
+                make_generator(seed, "neutron_counts", capsule_id),
+                make_generator(seed, "neutron_pulse_shape", capsule_id),
+            )
+            for capsule_id in config.capsule_ids
+        }
+        self.start_ns: int | None = None
+        self.previous_ns: int | None = None
+        self.next_housekeeping_ns = 0
+        self._scene_cache: tuple[tuple[object, ...], RayScene] | None = None
+        self._object_paths = frozenset(solid.path for solid in self.static_solids)
+        self._log_start_up()
+
+    # --- set-up -------------------------------------------------------------------------------------
+    def _log_start_up(self) -> None:
+        names = ", ".join(sorted(self.tables.response.parameters()))
+        LOGGER.info("needs_measurement (detector response, physics_models.md section 5): %s", names)
+        LOGGER.info(
+            "needs_measurement: neutron.n0_counts_per_hour = %g, attenuation length 135 g/cm2 (Q21), "
+            "height factor f_h = 1 (Q23), muon site normalisation (section 2.2)",
+            self.config.neutron.n0_counts_per_hour,
+        )
+        LOGGER.info(
+            "muon source: %.4g m^-2 s^-1 through a horizontal plane, theta <= %.1f deg, E %.4g..%.4g GeV",
+            self.source.rate_m2_s,
+            self.config.cosmic_ray.muon_theta_max_deg,
+            self.source.energy_lo_gev,
+            self.source.energy_max_gev,
+        )
+
+    def exposure_ns(self, stamp_ns: int) -> int:
+        """Physical exposure clock at a simulation time (spec section 3)."""
+        if self.start_ns is None:
+            return 0
+        return round((stamp_ns - self.start_ns) * self.acceleration)
+
+    def _ray_scene(self, poses: Mapping[str, Pose], object_poses: Mapping[str, Pose]) -> RayScene:
+        key = (
+            tuple((capsule_id, poses[capsule_id]) for capsule_id in self.capsules),
+            tuple(sorted(object_poses.items())),
+        )
+        if self._scene_cache is not None and self._scene_cache[0] == key:
+            return self._scene_cache[1]
+        solids = [
+            placed(solid, object_poses[solid.path].row_matrix(), solid.path) if solid.path in object_poses else solid
+            for solid in self.static_solids
+        ]
+        for capsule_id in self.capsules:
+            matrix = poses[capsule_id].row_matrix()
+            solids += [placed(solid, matrix, f"{capsule_id}:{solid.path}") for solid in self.pod_solids]
+        scene = RayScene(solids)
+        self._scene_cache = (key, scene)
+        return scene
+
+    # --- stepping -----------------------------------------------------------------------------------
+    def step(
+        self, stamp_ns: int, poses: Mapping[str, Pose], object_poses: Mapping[str, Pose] | None = None
+    ) -> list[records.Message]:
+        """Advance to ``stamp_ns`` and return the messages of every capsule produced in this step.
+
+        The first call starts the exposure clock and produces no events; housekeeping and neutron
+        truth are published at simulated seconds 0, 1, 2, ...
+
+        Args:
+            stamp_ns: simulation time of the step.
+            poses: pose of every capsule's ``capsule_footprint`` in ``map``.
+            object_poses: optional rigid motion of scene prims for this step, by prim path: the
+                transform in ``map`` applied to the prim's geometry as loaded (CLAUDE.md section 3:
+                the core API does not assume a static scene; v0 scenes do not move).
+
+        Raises:
+            ValueError: if time goes backwards, a capsule has no pose or an object path is unknown.
+        """
+        missing = [capsule_id for capsule_id in self.capsules if capsule_id not in poses]
+        if missing:
+            raise ValueError(f"no pose for capsules {missing}")
+        motion = dict(object_poses or {})
+        unknown = sorted(set(motion) - self._object_paths)
+        if unknown:
+            raise ValueError(f"unknown scene prims in object_poses: {unknown}")
+        if self.previous_ns is not None and stamp_ns < self.previous_ns:
+            raise ValueError(f"time went backwards: {stamp_ns} ns after {self.previous_ns} ns")
+        if self.start_ns is None:
+            self.start_ns = stamp_ns
+            self.previous_ns = stamp_ns
+            self.next_housekeeping_ns = stamp_ns
+        assert self.previous_ns is not None  # noqa: S101 - set above
+        exposure_from = self.exposure_ns(self.previous_ns)
+        exposure_to = self.exposure_ns(stamp_ns)
+        publish_slow = stamp_ns >= self.next_housekeeping_ns
+        scene = self._ray_scene(poses, motion)
+        messages: list[records.Message] = []
+        for capsule_id, state in self.capsules.items():
+            pose = poses[capsule_id]
+            messages += self._muons(
+                state, pose, scene, stamp_ns=stamp_ns, exposure_from=exposure_from, exposure_to=exposure_to
+            )
+            neutron_state = self._neutron_state(state, pose, scene)
+            messages += self._neutrons(state, neutron_state, stamp_ns, exposure_from, exposure_to)
+            if publish_slow:
+                messages += self._slow(state, neutron_state, stamp_ns, exposure_to)
+        if publish_slow:
+            while self.next_housekeeping_ns <= stamp_ns:
+                self.next_housekeeping_ns += HOUSEKEEPING_PERIOD_NS
+        self.previous_ns = stamp_ns
+        return messages
+
+    # --- muons --------------------------------------------------------------------------------------
+    # QUESTION(Q32): generation at the detector instead of on a plane above the scene.
+    def _region(self, pose: Pose) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray, float]:
+        offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+        half = detector.HALF_WIDTH_M
+        corners = np.array(
+            [
+                [x, y, z]
+                for x in (-half, half)
+                for y in (-half, half)
+                for z in (detector.TOP_PLANE_BOTTOM_M, detector.TOP_FACE_M)
+            ]
+        )
+        corners_map = pose.apply(corners + offset)
+        z_src = float(np.max(corners_map[:, 2]))
+        depth = z_src - float(np.min(corners_map[:, 2]))
+        heading = pose.rotation_matrix()[:, 0]
+        horizontal = np.array([heading[0], heading[1], 0.0])
+        norm = float(np.linalg.norm(horizontal))
+        axis_u = horizontal / norm if norm > 0.0 else np.array([1.0, 0.0, 0.0])
+        axis_v = np.array([-axis_u[1], axis_u[0], 0.0])
+        u = corners_map @ axis_u
+        v = corners_map @ axis_v
+        margin = depth * math.tan(self.theta_max_rad)
+        low = np.array([u.min() - margin, v.min() - margin])
+        high = np.array([u.max() + margin, v.max() + margin])
+        return axis_u, axis_v, low, high, z_src
+
+    def _muons(
+        self,
+        state: _CapsuleState,
+        pose: Pose,
+        scene: RayScene,
+        *,
+        stamp_ns: int,
+        exposure_from: int,
+        exposure_to: int,
+    ) -> list[records.Message]:
+        if exposure_to <= exposure_from:
+            return []
+        axis_u, axis_v, low, high, z_src = self._region(pose)
+        area_m2 = float(np.prod(high - low))
+        duration_s = (exposure_to - exposure_from) / NS_PER_S
+        rng = state.source_rng
+        count = int(rng.poisson(area_m2 * self.source.rate_m2_s * duration_s))
+        if count == 0:
+            return []
+        sampled = self.source.sample(count, rng)
+        uv = low + rng.random((count, 2)) * (high - low)
+        times = np.sort(rng.integers(exposure_from, exposure_to, size=count, endpoint=False), kind="stable")
+        entry = uv[:, :1] * axis_u + uv[:, 1:] * axis_v
+        entry[:, 2] = z_src
+        travel = sampled.travel_direction
+        # Lines in the tracker frame: p_local = R^T (p_map - t) - offset.
+        rotation = pose.rotation_matrix()
+        offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+        local_entry = (entry - np.asarray(pose.translation_m)) @ rotation - offset
+        local_travel = travel @ rotation
+        lengths, _ = detector.bar_path_lengths(local_entry, local_travel, self.boxes)
+        accepted = np.flatnonzero(detector.in_acceptance(lengths, self.boxes))
+        if len(accepted) == 0:
+            return []
+        upward = -travel[accepted]
+        segments = scene.segments(entry[accepted] + RAY_START_OFFSET_M * upward, upward)
+        column = transport.build_column(segments, scene.solids)
+        cos_axis = local_travel[accepted, 2]
+        needed = transport.energy_needed_mev(
+            column,
+            self.tables.energy_threshold,
+            transport.detector_threshold_mev(self.tables.energy_threshold, cos_axis),
+        )
+        kinetic = sampled.kinetic_energy_mev[accepted]
+        reached = kinetic >= needed
+        if np.any(column.opacity_kg_m2 > transport.OPACITY_LIMIT_KG_M2) and "opacity" not in state.warned:
+            state.warned.add("opacity")
+            LOGGER.warning(
+                "capsule %r: path opacity above %g kg/m2 (section 3.6)", state.capsule_id, transport.OPACITY_LIMIT_KG_M2
+            )
+        hits_by_muon = self._hits(
+            state,
+            column,
+            kinetic=kinetic,
+            reached=reached,
+            local_entry=local_entry[accepted],
+            local_travel=local_travel[accepted],
+            rotation=rotation,
+        )
+        messages: list[records.Message] = []
+        truths: list[records.Message] = []
+        for row, index in enumerate(accepted):
+            hits = hits_by_muon.get(row)
+            if hits is not None:
+                event_id = state.next_event_id
+                state.next_event_id += 1
+                state.events_since_housekeeping += 1
+                header = records.Header(stamp_ns, records.muon_frame(state.capsule_id))
+                messages.append(
+                    records.Message(
+                        records.topic(state.capsule_id, records.MUON_EVENTS),
+                        records.MuonEvent(header, event_id, int(times[index]), hits),
+                    )
+                )
+            else:
+                event_id = state.next_truth_only_id
+                state.next_truth_only_id += 1
+            truths.append(
+                records.Message(
+                    records.topic(state.capsule_id, records.MUON_TRUTH),
+                    _truth(
+                        stamp_ns,
+                        event_id,
+                        travel=travel[index],
+                        energy_gev=float(sampled.energy_gev[index]),
+                        entry=entry[index],
+                        column=column,
+                        row=row,
+                        reached=bool(reached[row]),
+                    ),
+                )
+            )
+        return messages + truths
+
+    def _hits(
+        self,
+        state: _CapsuleState,
+        column: transport.Column,
+        *,
+        kinetic: FloatArray,
+        reached: npt.NDArray[np.bool_],
+        local_entry: FloatArray,
+        local_travel: FloatArray,
+        rotation: FloatArray,
+    ) -> dict[int, tuple[records.MuonHit, ...]]:
+        """Scatter the muons that reached the detector and turn them into hits (section 5.1)."""
+        rows = np.flatnonzero(reached)
+        if len(rows) == 0:
+            return {}
+        sub = _select(column, rows)
+        state_at = transport.arrival(sub, self.tables.energy_threshold, kinetic[rows])
+        width = transport.scattering_width_rad(sub, state_at)
+        angles = state.transport_rng.standard_normal((len(rows), 2)) * width[:, np.newaxis]
+        travel_map = local_travel[rows] @ rotation.T
+        scattered = transport.rotate_directions(travel_map, angles[:, 0], angles[:, 1]) @ rotation
+        lengths, t_mid = detector.bar_path_lengths(local_entry[rows], scattered, self.boxes)
+        detector_energy = np.where(np.isfinite(state_at.kinetic_energy_mev), state_at.kinetic_energy_mev, 0.0)
+        _, beta = muon.momentum_beta(np.maximum(detector_energy, 0.0))
+        speed_m_s = np.maximum(np.asarray(beta), np.finfo(np.float64).tiny) * detector.SPEED_OF_LIGHT_M_S
+        response = self.tables.response
+        rng = state.detector_rng
+        result: dict[int, tuple[records.MuonHit, ...]] = {}
+        for position, row in enumerate(rows):
+            crossed = np.flatnonzero(lengths[position] > 0.0)
+            amplitudes = rng.poisson(response.light_yield_pe_per_mm * lengths[position, crossed] * MM_PER_M)
+            fired = crossed[amplitudes >= response.muon_threshold_pe]
+            fired_amplitudes = amplitudes[amplitudes >= response.muon_threshold_pe]
+            jitter = rng.normal(0.0, response.muon_time_jitter_ps, size=len(fired))
+            planes = set(self.boxes.plane[fired].tolist())
+            if len(planes) < detector.PLANES:
+                continue
+            times_ps = np.rint(t_mid[position, fired] / speed_m_s[position] * PS_PER_S + jitter).astype(np.int64)
+            result[int(row)] = tuple(
+                records.MuonHit(
+                    channel_id=int(channel),
+                    plane=int(self.boxes.plane[channel]),
+                    layer=int(self.boxes.layer[channel]),
+                    bar=int(self.boxes.bar[channel]),
+                    amplitude_pe=float(amplitude),
+                    time_offset_ps=int(time_ps),
+                )
+                for channel, amplitude, time_ps in zip(fired, fired_amplitudes, times_ps, strict=True)
+            )
+        return result
+
+    # --- neutrons -----------------------------------------------------------------------------------
+    def _neutron_state(self, state: _CapsuleState, pose: Pose, scene: RayScene) -> neutron_field.NeutronState | None:
+        if self.soil is None:
+            return None
+        module = pose.apply(np.array([translation_m(NEUTRON_DETECTOR_LINK, CAPSULE_FOOTPRINT)]))
+        height = float(scene.first_hit_m(module, DOWNWARD[np.newaxis, :], self.terrain_paths)[0])
+        if not math.isfinite(height):
+            height = float(module[0, 2])
+            self._warn_once(
+                state, "terrain", "no terrain below the neutron module; height taken from map z = %.3f m", height
+            )
+        atmosphere = self.config.atmosphere
+        result = neutron_field.evaluate(
+            self.soil,
+            module[0],
+            height,
+            n0_counts_per_hour=self.config.neutron.n0_counts_per_hour,
+            reference_pressure_pa=self.config.site.reference_pressure_pa,
+            pressure_pa=atmosphere.pressure_pa,
+            humidity_g_m3=atmosphere.absolute_humidity_g_m3,
+            intensity_scale=self.config.cosmic_ray.intensity_scale,
+        )
+        if result.clamped_height:
+            self._warn_once(
+                state, "height", "neutron module height %.3f m outside 0.1-1.5 m; clamped (section 4.5)", height
+            )
+        if result.clamped_footprint_domain:
+            self._warn_once(
+                state, "footprint", "footprint parameters clamped to h 0-25 g/m3, theta 0.02-0.50 (section 4.3)"
+            )
+        if result.below_calibration_range:
+            self._warn_once(
+                state,
+                "calibration",
+                "water equivalent %.4f kg/kg below 0.02 (section 4.2)",
+                result.water_equivalent_kg_kg,
+            )
+        return result
+
+    @staticmethod
+    def _warn_once(state: _CapsuleState, key: str, message: str, *args: object) -> None:
+        if key not in state.warned:
+            state.warned.add(key)
+            LOGGER.warning("capsule %r: " + message, state.capsule_id, *args)
+
+    def _neutrons(
+        self,
+        state: _CapsuleState,
+        neutron_state: neutron_field.NeutronState | None,
+        stamp_ns: int,
+        exposure_from: int,
+        exposure_to: int,
+    ) -> list[records.Message]:
+        if neutron_state is None or exposure_to <= exposure_from:
+            return []
+        response = self.tables.response
+        duration_s = (exposure_to - exposure_from) / NS_PER_S
+        neutrons = int(state.neutron_rng.poisson(neutron_state.expected_rate_hz * duration_s))
+        gammas = int(state.neutron_rng.poisson(response.gamma_rate_hz * duration_s))
+        total = neutrons + gammas
+        if total == 0:
+            return []
+        times = state.neutron_rng.integers(exposure_from, exposure_to, size=total, endpoint=False)
+        is_gamma = np.arange(total) >= neutrons
+        order = np.argsort(times, kind="stable")
+        rng = state.pulse_rng
+        channel = (rng.random(total) >= response.neutron_channel0_probability).astype(np.int64)
+        amplitude = _truncated_normal(
+            rng, response.neutron_amplitude_mean_pe, response.neutron_amplitude_sigma_pe, total
+        )
+        psd = np.where(
+            is_gamma,
+            rng.normal(response.gamma_psd_mean, response.gamma_psd_sigma, total),
+            rng.normal(response.neutron_psd_mean, response.neutron_psd_sigma, total),
+        )
+        messages = []
+        for index in order:
+            header = records.Header(stamp_ns, records.neutron_frame(state.capsule_id))
+            pulse = records.NeutronPulse(
+                header,
+                state.next_pulse_id,
+                int(times[index]),
+                int(channel[index]),
+                float(amplitude[index]),
+                float(psd[index]),
+            )
+            state.next_pulse_id += 1
+            messages.append(records.Message(records.topic(state.capsule_id, records.NEUTRON_PULSES), pulse))
+        state.pulses_since_housekeeping += total
+        return messages
+
+    # --- housekeeping -------------------------------------------------------------------------------
+    def _slow(
+        self,
+        state: _CapsuleState,
+        neutron_state: neutron_field.NeutronState | None,
+        stamp_ns: int,
+        exposure_to: int,
+    ) -> list[records.Message]:
+        elapsed_s = (exposure_to - state.exposure_at_housekeeping_ns) / NS_PER_S
+        muon_rate = state.events_since_housekeeping / elapsed_s if elapsed_s > 0.0 else 0.0
+        neutron_rate = state.pulses_since_housekeeping / elapsed_s if elapsed_s > 0.0 else 0.0
+        state.events_since_housekeeping = 0
+        state.pulses_since_housekeeping = 0
+        state.exposure_at_housekeeping_ns = exposure_to
+        atmosphere = self.config.atmosphere
+        housekeeping = records.DetectorHousekeeping(
+            header=records.Header(stamp_ns, records.housekeeping_frame(state.capsule_id)),
+            interface_version=records.INTERFACE_VERSION,
+            capsule_id=state.capsule_id,
+            temperature_c=atmosphere.temperature_c,
+            pressure_pa=atmosphere.pressure_pa,
+            relative_humidity=RELATIVE_HUMIDITY_UNKNOWN,
+            absolute_humidity_g_m3=atmosphere.absolute_humidity_g_m3,
+            sipm_bias_v=self.tables.response.sipm_bias_v,
+            time_acceleration=float(self.config.simulation.time_acceleration),
+            muon_rate_hz=muon_rate,
+            neutron_rate_hz=neutron_rate,
+        )
+        messages = [records.Message(records.topic(state.capsule_id, records.HOUSEKEEPING), housekeeping)]
+        if neutron_state is not None:
+            truth = records.NeutronTruth(
+                header=records.Header(stamp_ns, records.TRUTH_FRAME),
+                expected_rate_hz=neutron_state.expected_rate_hz,
+                footprint_soil_moisture=neutron_state.footprint_soil_moisture_m3_m3,
+                footprint_radius_m=neutron_state.footprint_radius_m,
+            )
+            messages.append(records.Message(records.topic(state.capsule_id, records.NEUTRON_TRUTH), truth))
+        return messages
+
+
+def _truth(
+    stamp_ns: int,
+    event_id: int,
+    *,
+    travel: FloatArray,
+    energy_gev: float,
+    entry: FloatArray,
+    column: transport.Column,
+    row: int,
+    reached: bool,
+) -> records.MuonTruth:
+    """MuonTruth of one muon; materials and path lengths in the order of travel (top first)."""
+    order = range(column.material.shape[1] - 1, -1, -1)
+    materials = tuple(column.material_ids[column.material[row, k]] for k in order if column.length_m[row, k] > 0.0)
+    lengths = tuple(float(column.length_m[row, k]) for k in order if column.length_m[row, k] > 0.0)
+    return records.MuonTruth(
+        header=records.Header(stamp_ns, records.TRUTH_FRAME),
+        event_id=event_id,
+        direction=(float(travel[0]), float(travel[1]), float(travel[2])),
+        energy_gev=energy_gev,
+        entry_point=(float(entry[0]), float(entry[1]), float(entry[2])),
+        opacity_kg_m2=float(column.opacity_kg_m2[row]),
+        reached_detector=reached,
+        material_ids=materials,
+        path_lengths_m=lengths,
+    )
+
+
+def _select(column: transport.Column, rows: npt.NDArray[np.int64]) -> transport.Column:
+    return transport.Column(
+        column.material_ids,
+        column.material[rows],
+        column.length_m[rows],
+        column.density_kg_m3[rows],
+        column.radiation_length_m[rows],
+        column.solid[rows],
+    )
+
+
+def _truncated_normal(rng: np.random.Generator, mean: float, sigma: float, count: int) -> FloatArray:
+    """Gaussian truncated at 0 by redrawing negative values (section 5.2)."""
+    values = rng.normal(mean, sigma, count)
+    negative = np.flatnonzero(values < 0.0)
+    while len(negative) > 0:
+        values[negative] = rng.normal(mean, sigma, len(negative))
+        negative = negative[values[negative] < 0.0]
+    return values

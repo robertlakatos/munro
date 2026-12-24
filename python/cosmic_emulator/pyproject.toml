@@ -1,0 +1,25 @@
+[project]
+name = "cosmic-emulator"
+version = "0.3.0"
+description = "Munro detector emulator: own physics models (docs/physics_models.md), muon and neutron emulation and detector response, CPU reference implementation."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "All rights reserved (QUESTIONS.md Q01)" }
+dependencies = [
+    "cosmic-core",
+    "cosmic-scene",
+    "h5py>=3.12",
+    "numpy>=2.5",
+    "pyarrow>=18",
+]
+
+[project.scripts]
+cosmic-emulate = "cosmic_emulator.cli:main"
+
+[tool.uv.sources]
+cosmic-core = { workspace = true }
+cosmic-scene = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"

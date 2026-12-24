@@ -16,6 +16,7 @@ from hypothesis import HealthCheck, settings
 # yet, binds that name to the project directory python/cosmic_core/ as a namespace package, which
 # hides the installed package. Importing the packages here first keeps them in sys.modules.
 import cosmic_core  # noqa: F401
+import cosmic_emulator  # noqa: F401
 import cosmic_scene  # noqa: F401
 
 #: CLAUDE.md section 7: the ci profile runs at least 200 examples per property, reproducibly.
