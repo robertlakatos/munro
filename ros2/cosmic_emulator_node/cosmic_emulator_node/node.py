@@ -114,11 +114,13 @@ class EmulatorNode(Node):
         self.capsule_ids = self._inputs.config.capsule_ids
         self.emulator: Emulator = build_emulator(self._inputs)
         self._types = MessageTypes.from_ros()
-        self._publishers: dict[str, Any] = {}
+        self._topic_publishers: dict[str, Any] = {}
         for capsule_id in self.capsule_ids:
             for suffix in records.TOPIC_SUFFIXES:
                 name = records.topic(capsule_id, suffix)
-                self._publishers[name] = self.create_publisher(self._types.type_of(suffix), name, qos_profile(suffix))
+                self._topic_publishers[name] = self.create_publisher(
+                    self._types.type_of(suffix), name, qos_profile(suffix)
+                )
         self._imus = {capsule_id: ImuEmulator(capsule_id) for capsule_id in self.capsule_ids}
         self._schedule = Schedule({STEP: step_ns, IMU: imu_ns})
         self._pending: deque[tuple[int, str]] = deque()
@@ -214,11 +216,13 @@ class EmulatorNode(Node):
             self._pending.popleft()
             if kind == STEP:
                 for message in self.emulator.step(time_ns, poses):
-                    self._publishers[message.topic].publish(to_message(self._types, message.record))
+                    self._topic_publishers[message.topic].publish(to_message(self._types, message.record))
             else:
                 for capsule_id, pose in poses.items():
                     sample = self._imus[capsule_id].sample(time_ns, pose)
-                    self._publishers[records.topic(capsule_id, records.IMU)].publish(imu_message(self._types, sample))
+                    self._topic_publishers[records.topic(capsule_id, records.IMU)].publish(
+                        imu_message(self._types, sample)
+                    )
 
     def destroy_node(self) -> None:
         """Detach the log handler and destroy the node."""
