@@ -70,10 +70,10 @@ jobs:
         run: uv sync --locked
 
       - name: ruff check
-        run: uv run ruff check . ../tools/mutation_score.py ../tools/build_tables.py
+        run: uv run ruff check . ../tools/mutation_score.py ../tools/build_tables.py ../ros2
 
       - name: ruff format --check
-        run: uv run ruff format --check . ../tools/mutation_score.py ../tools/build_tables.py
+        run: uv run ruff format --check . ../tools/mutation_score.py ../tools/build_tables.py ../ros2
 
       - name: mypy --strict
         run: uv run mypy
@@ -179,23 +179,67 @@ jobs:
   ros2:
     name: ros2
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    container: ros:jazzy
+    timeout-minutes: 45
+    container:
+      image: ros:jazzy
+      # Fast DDS shared-memory transport: the default 64 MB of a container is tight at 100x time acceleration.
+      options: --shm-size=512m
     defaults:
       run:
         shell: bash
+    env:
+      MUNRO_PDG_CACHE: ${{ github.workspace }}/.pdg-cache
+      MUNRO_REQUIRE_TABLES: "1"
+      HYPOTHESIS_PROFILE: ci
+      VENV: /opt/munro-venv
     steps:
       - uses: actions/checkout@v7
+
+      - name: System packages and ROS dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-venv python3-pip zstd
+          rosdep update --rosdistro jazzy
+          rosdep install --from-paths ros2 --ignore-src -y --rosdistro jazzy
+
+      # CLAUDE.md section 6: the ROS Python with the pure packages in a venv with system site packages (Q35).
+      - name: Python packages (virtual environment with system site packages)
+        run: |
+          tools/setup_ros_venv.sh "$VENV" hypothesis > "$RUNNER_TEMP/ros-venv.env"
+          cat "$RUNNER_TEMP/ros-venv.env"
+
+      - name: Cache the PDG muon tables
+        uses: actions/cache@v6
+        with:
+          path: .pdg-cache
+          key: pdg-muon-tables-2024-ros-${{ hashFiles('python/cosmic_emulator/src/cosmic_emulator/pdg.py') }}
+
+      - name: Build the emulator tables
+        run: |
+          source "$RUNNER_TEMP/ros-venv.env"
+          python3 tools/build_tables.py --out tables --pdg-cache "$MUNRO_PDG_CACHE"
+
+      # The pure packages also run on the ROS 2 Jazzy Python with its system NumPy 1.26.
+      - name: Pure packages under the ROS 2 Python
+        working-directory: python
+        run: |
+          source "$RUNNER_TEMP/ros-venv.env"
+          python3 -m pytest -q -p no:cacheprovider
 
       - name: Build
         run: |
           source /opt/ros/jazzy/setup.bash
+          source "$RUNNER_TEMP/ros-venv.env"
           colcon build --base-paths ros2 --event-handlers console_direct+
 
+      # Includes the end-to-end launch test (cosmic_bringup): 2 x 30 s of simulation time.
       - name: Test
         run: |
           source /opt/ros/jazzy/setup.bash
-          colcon test --base-paths ros2 --event-handlers console_direct+
+          source "$RUNNER_TEMP/ros-venv.env"
+          source install/setup.bash
+          export MUNRO_ROOT="$GITHUB_WORKSPACE"
+          colcon test --base-paths ros2 --event-handlers console_direct+ --pytest-args -v
           colcon test-result --verbose
 
       - name: Message definitions as installed
@@ -207,3 +251,32 @@ jobs:
           shown=$(ros2 interface show cosmic_sensor_msgs/msg/DetectorHousekeeping)
           grep -qx 'string INTERFACE_VERSION = "0.3.0"' <<< "$shown"
           grep -qE '^string capsule_id\b' <<< "$shown"
+
+  # T07: the Docker image builds the workspace and runs a short demo that records a bag.
+  docker:
+    name: docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache the PDG muon tables
+        uses: actions/cache@v6
+        with:
+          path: tools/docker/pdg-cache
+          key: pdg-muon-tables-2024-docker-${{ hashFiles('python/cosmic_emulator/src/cosmic_emulator/pdg.py') }}
+
+      - name: Build the image
+        run: docker compose build demo
+
+      - name: Run a 10 s demo and check the bag
+        run: |
+          mkdir -p bags
+          docker compose run --rm demo ros2 launch cosmic_bringup emulate_static_pods.launch.py \
+            record:=true duration_s:=10 bag:=/bags/demo
+          docker compose run --rm demo ros2 bag info /bags/demo | tee "$RUNNER_TEMP/bag-info.txt"
+          grep -q "/c01/cosmic/muon/events" "$RUNNER_TEMP/bag-info.txt"
+
+      # Keep the downloaded PDG files for the cache of the next run.
+      - name: Copy the PDG files out of the image
+        run: docker run --rm --entrypoint tar munro-emulator:dev -C /munro/tools/docker/pdg-cache -c . | tar -C tools/docker/pdg-cache -x

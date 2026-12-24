@@ -39,6 +39,14 @@ lake-packages/
 *.h5
 !tests/golden/**/*.h5
 !physics/reference/**/*.h5
+# Recordings and downloaded PDG files (T07): bags of the launch files and the Docker demo.
+bags/
+rosbag2_*/
+*.mcap
+*.parquet
+.pdg-cache/
+tools/docker/pdg-cache/*
+!tools/docker/pdg-cache/.gitkeep
 
 # --- Editors and OS ---------------------------------------------------------
 .vscode/*

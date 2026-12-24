@@ -66,6 +66,11 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "tools/build_tables.py",
     "assets/cosmic_v0/cosmic_pod_v0.usda",
     "scenes/README.md",
+    "ros2/cosmic_emulator_node/package.xml",
+    "ros2/cosmic_pose_scripts/package.xml",
+    "ros2/cosmic_bringup/package.xml",
+    "Dockerfile",
+    "compose.yaml",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus
@@ -93,6 +98,10 @@ ALLOWED_TOP_LEVEL: frozenset[str] = frozenset(
         ".gitattributes",
         "KICKOFF_PROMPT.md",
         "START_HERE_HU.md",
+        # Docker build of the emulator without Isaac Sim (T07 task card); helpers live in tools/docker/.
+        "Dockerfile",
+        "compose.yaml",
+        ".dockerignore",
     }
 )
 
