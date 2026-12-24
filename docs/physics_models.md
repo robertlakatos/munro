@@ -5,7 +5,7 @@ Status: T05 draft for review, 2026-12-23. This document is source of truth 5 (CL
 How the models are checked:
 
 - **Verification** (the code computes the model): the Lean theorems in [`formal/Physics/`](../formal/Physics) prove the properties listed in §6 on real numbers. Lean `Float` versions in [`formal/MunroFormal/Phys/`](../formal/MunroFormal/Phys) generate the test vectors `tests/vectors/physics_*.json`, which the Python code must reproduce within the stated tolerance.
-- **Validation** (the model agrees with nature): against independent reference data in T10.
+- **Validation** (the model agrees with nature): against independent reference data in T10, see [§6.1](#61-validation-against-reference-data-t10) and [`docs/validation/report.md`](validation/report.md).
 
 Units follow spec §3: SI, with energy in GeV (`_gev`) or MeV (`_mev`) where marked. Areal density (opacity) is in kg/m². The PDG tables use g/cm²; 1 g/cm² = 10 kg/m².
 
@@ -78,7 +78,7 @@ Here θ is the zenith angle at the ground. θ* is the zenith angle at the muon's
 
 - **Units:** Guan et al. state the flux "in units of cm⁻² s⁻¹ sr⁻¹" with E in GeV. Since the left-hand side is per energy, the unit is cm⁻² s⁻¹ sr⁻¹ GeV⁻¹, which matches Chirkin's Eq. 1 and PDG Eq. 30.4. The emulator uses SI area units: `flux_m2_s_sr_gev = 1e4 × value`.
 - **Energy variable:** E_μ is the *total* muon energy (QUESTION Q18). The transport tables use kinetic energy T = E − m_μc², with m_μ = 105.65839 MeV as in the headers of the PDG muon tables.
-- **Validity:** the unmodified Gaisser formula holds only for θ < 70° and E_μ > 100/cos θ GeV (Guan et al. 2015, Sect. 1; PDG 2022 §30.3.1). Guan et al. state that Eq. 3 "extends the range of applicability to all zenith angles and lower energies" and "matches the experimental results fairly well", but give no numeric range or accuracy. The model is applied over the configured range `cosmic_ray.muon_energy_min_gev`–`muon_energy_max_gev` (default 0.1–1000 GeV) and θ ≤ `muon_theta_max_deg` (at most 89°). Below 1 GeV, and above 70° in general, the model is **not validated** here; T10 compares it with measured spectra.
+- **Validity:** the unmodified Gaisser formula holds only for θ < 70° and E_μ > 100/cos θ GeV (Guan et al. 2015, Sect. 1; PDG 2022 §30.3.1). Guan et al. state that Eq. 3 "extends the range of applicability to all zenith angles and lower energies" and "matches the experimental results fairly well", but give no numeric range or accuracy. The model is applied over the configured range `cosmic_ray.muon_energy_min_gev`–`muon_energy_max_gev` (default 0.1–1000 GeV) and θ ≤ `muon_theta_max_deg` (at most 89°). Above 70° the model is **not validated**; T10 compares it with the BESS-TeV spectrum from 0.58 to 404 GeV/c near the vertical (§6.1).
 - **Plausibility (not validation):** with the formula above, the vertical intensity above 1 GeV is 60.5 m⁻² s⁻¹ sr⁻¹ (vector `physics_muon_flux.json`, group `intensity`). PDG 2022 §30.3.1 gives "≈ 70 m⁻² s⁻¹ sr⁻¹ … with recent measurements favoring a lower normalization by 10–15 %". The rate through a horizontal plane is 134 m⁻² s⁻¹ = 0.81 cm⁻² min⁻¹ for 0.1–1000 GeV and θ ≤ 80°; PDG gives "I ≈ 1 cm⁻² min⁻¹ for horizontal detectors".
 
 ### 2.2 Altitude, latitude and solar activity
@@ -526,6 +526,21 @@ What the proofs do **not** cover:
 - the PDG tables and fitted constants are data, checked by the vectors and by T10;
 - the own extension for changing momentum (§3.4).
 
+### 6.1 Validation against reference data (T10)
+
+`physics/validation/` compares the models with the references in `physics/reference/`, and `tools/validation_report.py` writes the results to [`docs/validation/report.md`](validation/report.md). Tolerances: Q43. Deviations: Q44.
+
+| Model | Reference | Result |
+| --- | --- | --- |
+| Range tables (§3.2) | PDG rows; PDG 2022 Table 30.2 | rows exact; interpolation error < 0.45 % even leaving rows out; Table 30.2 within 3 % from 10 GeV to 1 TeV, +13 % at 10 TeV (CSDA vs average range; above the product range) |
+| Flux (§2.1) | BESS-TeV 2002 spectrum (Haino et al. 2004) | −8 % to +15 % per bin from 0.58 to 404 GeV/c; 10–15 % high at 20–60 GeV/c |
+| Flux (§2.1) | PDG 2022 §30.3.1; Ludwig et al. 2019 (surface) | vertical intensity above 1 GeV/c 60.4 m⁻² s⁻¹ sr⁻¹ (stated ≈ 70, recent measurements 10–15 % lower); n = 2.13 against 2.12 ± 0.07 |
+| Flux × range | Ludwig et al. 2019, 138 m w.e. | 1.40 against 1.73 m⁻² s⁻¹ sr⁻¹ (−19 %, sanity check) |
+| Footprint (§4.3) | Köhli et al. 2015 statements | R86 −2 % at h = 5 g/m³, θ = 0.05; humidity, pressure and vegetation effects within tolerance; smaller than stated for dry (−11 %) and wet (−23 %) soil at h = 10 g/m³; D86 within 2 % |
+| Calibration (§4.2) | Zreda et al. 2012 | not checkable: no open pointwise data (Q45) |
+
+The golden data of the test scenes (`tests/golden/`) are expected rates obtained by deterministic quadrature of these models; the emulator's Monte Carlo must reproduce them within 4σ.
+
 ## 7. References
 
 - Chirkin, D. (2004). Fluxes of atmospheric leptons at 600 GeV – 60 TeV. arXiv:hep-ph/0407078. doi:10.48550/arXiv.hep-ph/0407078
@@ -534,7 +549,9 @@ What the proofs do **not** cover:
 - Desilets, D. and Zreda, M. (2003). Spatial and temporal distribution of secondary cosmic-ray nucleon intensities and applications to in situ cosmogenic dating. Earth Planet. Sci. Lett. 206, 21–42 (as cited by Zreda et al. 2012). *Not read; the attenuation length range is used as restated by Zreda et al. 2012.*
 - Groom, D. E., Mokhov, N. V. and Striganov, S. I. (2001). Muon stopping power and range tables 10 MeV–100 TeV. Atomic Data and Nuclear Data Tables 78, 183–356 (as cited by the PDG review, ref. 7). Tables as distributed by the PDG, 2024 files (§3.2).
 - Guan, M., Chu, M.-C., Cao, J., Luk, K.-B. and Yang, C. (2015). A parametrization of the cosmic-ray muon flux at sea-level. arXiv:1509.06176 [hep-ex]. doi:10.48550/arXiv.1509.06176
+- Haino, S. et al. (BESS collaboration) (2004). Measurements of primary and atmospheric cosmic-ray spectra with the BESS-TeV spectrometer. Phys. Lett. B 594, 35–46. doi:10.1016/j.physletb.2004.05.019, arXiv:astro-ph/0403704 (validation reference, T10).
 - Köhli, M., Schrön, M., Zreda, M., Schmidt, U., Dietrich, P. and Zacharias, S. (2015). Footprint characteristics revised for field-scale soil moisture monitoring with cosmic-ray neutrons. Water Resour. Res. 51, 5772–5790. doi:10.1002/2015WR017169. Read as preprint arXiv:1602.04469v1.
+- Ludwig, F., Wagner, L., Al-Abdullah, T., Barnaföldi, G. G., Bemmerer, D., Degering, D., Schmidt, K., Surányi, G., Szücs, T. and Zuber, K. (2019). The muon intensity in the Felsenkeller shallow underground laboratory. Astropart. Phys. 112, 24–34. doi:10.1016/j.astropartphys.2019.04.006, arXiv:1904.11501 (validation reference, T10).
 - Lynch, G. R. and Dahl, O. I. (1991). Nucl. Instrum. Meth. B 58, 6 (as cited by the PDG review, ref. 40). *Not read; the formula is used as given by the PDG.*
 - Particle Data Group, R. L. Workman et al. (2022). Review of Particle Physics, review 30 "Cosmic rays". Prog. Theor. Exp. Phys. 2022, 083C01.
 - Particle Data Group, S. Navas et al. (2024). Review of Particle Physics, review 34 "Passage of particles through matter" (D. E. Groom and S. R. Klein, revised August 2023) and lepton summary tables. Phys. Rev. D 110, 030001. doi:10.1103/PhysRevD.110.030001

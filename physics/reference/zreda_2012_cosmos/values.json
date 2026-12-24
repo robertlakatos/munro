@@ -1,0 +1,14 @@
+{
+  "dataset": "zreda_2012_cosmos",
+  "provenance": "reference_data",
+  "citation": "M. Zreda et al., 'COSMOS: the COsmic-ray Soil Moisture Observing System', Hydrol. Earth Syst. Sci. 16 (2012) 4079-4099, doi:10.5194/hess-16-4079-2012",
+  "calibration_function": {"where": "Eq. 4 (after Desilets et al. 2010)", "a0": 0.0808, "a1": 0.372, "a2": 0.115, "valid_above_water_equivalent_kg_kg": 0.02},
+  "san_pedro_validation": {
+    "where": "Sect. 2.6.3, Fig. 7",
+    "soil_sample_sets": 9,
+    "samples_per_set": [27, 108],
+    "mean_absolute_difference_m3_m3": 0.013,
+    "moisture_range_m3_m3": [0.02, 0.37],
+    "pointwise_values_published": false
+  }
+}

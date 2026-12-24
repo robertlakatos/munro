@@ -1,0 +1,415 @@
+{
+  "format_version": 1,
+  "scene": "slab_void",
+  "provenance": "own_model",
+  "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
+  "generator": "tools/make_golden.py",
+  "model_version": "0.3.0",
+  "scene_sha256": "dedb45547366f85025ef3a537c55f95aeee6f1afaf7d9db3ed4c32791e824c3e",
+  "environment_sha256": "ac6e141d1a95a58e37faac21452885698e38a7e65ec9dc159c2af8ee14ca58c1",
+  "muon_theta_max_deg": 80.0,
+  "muon_energy_range_gev": [
+    0.10565838999999999,
+    1000.0
+  ],
+  "theta_edges_deg": [
+    0.0,
+    20.0,
+    40.0,
+    60.0,
+    80.0
+  ],
+  "phi_edges_deg": [
+    -45.0,
+    45.0,
+    135.0,
+    225.0,
+    315.0
+  ],
+  "phi_convention": "azimuth of the arrival direction (towards the sky) in map, atan2(y, x)",
+  "quadrature": {
+    "fine": {
+      "cos_nodes": 6,
+      "phi_nodes": 8,
+      "lattice": [
+        2584,
+        1597
+      ]
+    },
+    "coarse": {
+      "cos_nodes": 3,
+      "phi_nodes": 4,
+      "lattice": [
+        987,
+        610
+      ]
+    },
+    "uncertainty": "absolute difference of the fine and the coarse result"
+  },
+  "capsules": {
+    "c01": {
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "muon": {
+        "accepted_rate_hz": 5.575193779,
+        "accepted_rate_unc_hz": 0.01735596985,
+        "reached_rate_hz": 5.094162252,
+        "reached_rate_unc_hz": 0.01599974669,
+        "bins": [
+          {
+            "theta_bin": 0,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5636702779,
+            "reached_rate_unc_hz": 0.0008775047119,
+            "transmission": 0.9240292873,
+            "transmission_unc": 0.0002638298571
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5590299669,
+            "reached_rate_unc_hz": 0.001236309918,
+            "transmission": 0.9164223876,
+            "transmission_unc": 0.0003394837285
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5540469609,
+            "reached_rate_unc_hz": 0.001077410359,
+            "transmission": 0.9082537053,
+            "transmission_unc": 9.359029743e-05
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5540469609,
+            "reached_rate_unc_hz": 0.001077410358,
+            "transmission": 0.9082537053,
+            "transmission_unc": 9.359029578e-05
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6335301758,
+            "reached_rate_unc_hz": 0.002394542848,
+            "transmission": 0.9144058624,
+            "transmission_unc": 8.194265512e-05
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6318985754,
+            "reached_rate_unc_hz": 0.002445932475,
+            "transmission": 0.9120508916,
+            "transmission_unc": 1.66530538e-06
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6319119942,
+            "reached_rate_unc_hz": 0.002446158756,
+            "transmission": 0.9120702597,
+            "transmission_unc": 1.917951306e-06
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6319119942,
+            "reached_rate_unc_hz": 0.002446158755,
+            "transmission": 0.9120702597,
+            "transmission_unc": 1.917950165e-06
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08352708334,
+            "reached_rate_unc_hz": 0.0004996752476,
+            "transmission": 0.9183601238,
+            "transmission_unc": 9.280957691e-05
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08352708334,
+            "reached_rate_unc_hz": 0.0004996752474,
+            "transmission": 0.9183601238,
+            "transmission_unc": 9.280957433e-05
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08353058971,
+            "reached_rate_unc_hz": 0.0004994840076,
+            "transmission": 0.9183986754,
+            "transmission_unc": 9.046640695e-05
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08353058971,
+            "reached_rate_unc_hz": 0.0004994840073,
+            "transmission": 0.9183986754,
+            "transmission_unc": 9.046640372e-05
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          }
+        ]
+      },
+      "neutron": {
+        "expected_rate_hz": 0.1764860561,
+        "gamma_rate_hz": 0.0,
+        "pulse_rate_hz": 0.1764860561,
+        "footprint_radius_m": 162.2206123,
+        "footprint_soil_moisture_m3_m3": 0.200000003
+      }
+    },
+    "c02": {
+      "position_m": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "muon": {
+        "accepted_rate_hz": 5.575193779,
+        "accepted_rate_unc_hz": 0.01735596985,
+        "reached_rate_hz": 5.098128054,
+        "reached_rate_unc_hz": 0.01611398216,
+        "bins": [
+          {
+            "theta_bin": 0,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.554040361,
+            "reached_rate_unc_hz": 0.001077065778,
+            "transmission": 0.9082428859,
+            "transmission_unc": 9.304434438e-05
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5590311812,
+            "reached_rate_unc_hz": 0.001232847886,
+            "transmission": 0.9164243782,
+            "transmission_unc": 0.0003337942446
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5636771216,
+            "reached_rate_unc_hz": 0.0008778090704,
+            "transmission": 0.9240405062,
+            "transmission_unc": 0.0002633506998
+          },
+          {
+            "theta_bin": 0,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.6100134332,
+            "accepted_rate_unc_hz": 0.001123501246,
+            "reached_rate_hz": 0.5540470446,
+            "reached_rate_unc_hz": 0.001077494058,
+            "transmission": 0.9082538425,
+            "transmission_unc": 9.372750605e-05
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6322162372,
+            "reached_rate_unc_hz": 0.002457462624,
+            "transmission": 0.9125093888,
+            "transmission_unc": 1.659119259e-05
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6318985754,
+            "reached_rate_unc_hz": 0.002445932475,
+            "transmission": 0.9120508916,
+            "transmission_unc": 1.665305379e-06
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6335436484,
+            "reached_rate_unc_hz": 0.002395591653,
+            "transmission": 0.914425308,
+            "transmission_unc": 8.049850972e-05
+          },
+          {
+            "theta_bin": 1,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.6928325833,
+            "accepted_rate_unc_hz": 0.002680533711,
+            "reached_rate_hz": 0.6319119942,
+            "reached_rate_unc_hz": 0.002446158755,
+            "transmission": 0.9120702597,
+            "transmission_unc": 1.917950165e-06
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08712074513,
+            "reached_rate_unc_hz": 0.0005520944939,
+            "transmission": 0.9578715679,
+            "transmission_unc": 0.0004387858852
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08355352308,
+            "reached_rate_unc_hz": 0.0005261149796,
+            "transmission": 0.9186508223,
+            "transmission_unc": 0.000383508049
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08353058971,
+            "reached_rate_unc_hz": 0.0004994840076,
+            "transmission": 0.9183986754,
+            "transmission_unc": 9.046640695e-05
+          },
+          {
+            "theta_bin": 2,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.09095242833,
+            "accepted_rate_unc_hz": 0.0005349575049,
+            "reached_rate_hz": 0.08355703208,
+            "reached_rate_unc_hz": 0.0005259263822,
+            "transmission": 0.918689403,
+            "transmission_unc": 0.0003811939339
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 0,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 1,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 2,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          },
+          {
+            "theta_bin": 3,
+            "phi_bin": 3,
+            "accepted_rate_hz": 0.0,
+            "accepted_rate_unc_hz": 0.0,
+            "reached_rate_hz": 0.0,
+            "reached_rate_unc_hz": 0.0,
+            "transmission": 0.0,
+            "transmission_unc": 0.0
+          }
+        ]
+      },
+      "neutron": {
+        "expected_rate_hz": 0.1764860561,
+        "gamma_rate_hz": 0.0,
+        "pulse_rate_hz": 0.1764860561,
+        "footprint_radius_m": 162.2206123,
+        "footprint_soil_moisture_m3_m3": 0.200000003
+      }
+    }
+  }
+}

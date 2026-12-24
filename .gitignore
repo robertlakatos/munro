@@ -45,6 +45,7 @@ rosbag2_*/
 *.mcap
 *.parquet
 .pdg-cache/
+.reference-cache/
 tools/docker/pdg-cache/*
 !tools/docker/pdg-cache/.gitkeep
 

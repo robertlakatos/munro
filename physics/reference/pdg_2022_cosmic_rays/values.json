@@ -1,0 +1,26 @@
+{
+  "dataset": "pdg_2022_cosmic_rays",
+  "provenance": "reference_data",
+  "citation": "R.L. Workman et al. (Particle Data Group), Prog. Theor. Exp. Phys. 2022, 083C01 (2022), review 30 'Cosmic Rays' (rev. Oct. 2021, J.J. Beatty, J. Matthews, S.P. Wakely)",
+  "surface_muons": {
+    "section": "30.3.1",
+    "vertical_integral_above_1_gev_c_m2_s_sr": 70.0,
+    "recent_measurements_lower_by_fraction": [0.10, 0.15],
+    "horizontal_detector_rate_cm2_min": 1.0,
+    "mean_energy_gev": 4.0,
+    "angular_exponent": 2.0,
+    "angular_exponent_characteristic_energy_gev": 3.0
+  },
+  "standard_rock_range": {
+    "section": "30.4.1, Table 30.2",
+    "medium": {"a": 22, "z": 11, "density_g_cm3": 2.65},
+    "quantity": "average muon range, km water equivalent (1 km.w.e. = 1e5 g/cm2 = 1e6 kg/m2)",
+    "energy_kind": "total energy E_mu",
+    "rows": [
+      {"energy_gev": 10.0, "range_km_we": 0.05},
+      {"energy_gev": 100.0, "range_km_we": 0.41},
+      {"energy_gev": 1000.0, "range_km_we": 2.45},
+      {"energy_gev": 10000.0, "range_km_we": 6.09}
+    ]
+  }
+}
