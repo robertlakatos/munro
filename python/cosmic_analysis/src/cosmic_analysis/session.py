@@ -93,6 +93,7 @@ class PodSession:
             return
         self.histogram.add(offset)
 
+    # QUESTION(Q50): exposure between housekeeping messages; a restart may misattribute one period.
     def on_housekeeping(self, stamp_ns: int, time_acceleration: float, neutron_rate_hz: float) -> None:
         """Add the exposure since the previous housekeeping message and a trail point at the current pose."""
         if self.last_housekeeping_ns is not None and stamp_ns > self.last_housekeeping_ns:

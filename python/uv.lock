@@ -132,6 +132,7 @@ source = { editable = "cosmic_analysis" }
 dependencies = [
     { name = "cosmic-core" },
     { name = "cosmic-emulator" },
+    { name = "cosmic-scene" },
     { name = "numpy" },
 ]
 
@@ -139,6 +140,7 @@ dependencies = [
 requires-dist = [
     { name = "cosmic-core", editable = "cosmic_core" },
     { name = "cosmic-emulator", editable = "cosmic_emulator" },
+    { name = "cosmic-scene", editable = "cosmic_scene" },
     { name = "numpy", specifier = ">=1.26" },
 ]
 

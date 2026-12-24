@@ -37,9 +37,10 @@ _RAMP: Final = np.array([hex_to_rgb(color) for color in SEQUENTIAL], dtype=np.fl
 
 
 def colors(values: FloatArray, low: float, high: float) -> FloatArray:
-    """RGB in 0..1 of every value on the sequential ramp (clipped to [low, high])."""
+    """RGB in 0..1 of every value on the sequential ramp (clipped to [low, high]; NaN takes the low end)."""
     span = high - low if high > low else 1.0
-    t = np.clip((np.asarray(values, dtype=np.float64) - low) / span, 0.0, 1.0) * (len(SEQUENTIAL) - 1)
+    finite = np.nan_to_num(np.asarray(values, dtype=np.float64), nan=low)
+    t = np.clip((finite - low) / span, 0.0, 1.0) * (len(SEQUENTIAL) - 1)
     lower = np.minimum(np.floor(t).astype(np.int64), len(SEQUENTIAL) - 2)
     fraction = (t - lower)[..., np.newaxis]
     rgb: FloatArray = (_RAMP[lower] * (1.0 - fraction) + _RAMP[lower + 1] * fraction) / CHANNEL_MAX

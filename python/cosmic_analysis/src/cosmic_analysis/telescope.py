@@ -136,6 +136,7 @@ def _overlap_nodes() -> tuple[FloatArray, FloatArray]:
     return nodes, weights
 
 
+# QUESTION(Q50): mean plane heights, no scattering or thresholds, upright pod.
 def open_sky_rate_hz(tables: EnergyThresholdTables, energy_min_gev: float, energy_max_gev: float) -> FloatArray:
     """Expected open-sky rate of every pixel offset, Hz, as a (25, 25) array indexed by :func:`offset_index`.
 
