@@ -11,7 +11,7 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | T03 | Python core package and configuration | [#3](https://github.com/robertlakatos/munro/issues/3) | Done | [#16](https://github.com/robertlakatos/munro/pull/16) |
 | T04 | Pod asset, scene tools and test scenes | [#4](https://github.com/robertlakatos/munro/issues/4) | Done | [#17](https://github.com/robertlakatos/munro/pull/17) |
 | T05 | Physics models: specification, Lean proofs and test vectors | [#5](https://github.com/robertlakatos/munro/issues/5) | Done | [#18](https://github.com/robertlakatos/munro/pull/18) |
-| T06 | Emulator core, CPU reference implementation | [#6](https://github.com/robertlakatos/munro/issues/6) | In review | |
+| T06 | Emulator core, CPU reference implementation | [#6](https://github.com/robertlakatos/munro/issues/6) | In review | [#19](https://github.com/robertlakatos/munro/pull/19) |
 | T07 | ROS 2 node, scripted poses, end-to-end without Isaac Sim | [#7](https://github.com/robertlakatos/munro/issues/7) | Todo | |
 | T08 | Deployment planner for k capsules | [#8](https://github.com/robertlakatos/munro/issues/8) | Todo | |
 | T09 | Fast backend (NVIDIA Warp) with equivalence tests | [#9](https://github.com/robertlakatos/munro/issues/9) | Todo | |
