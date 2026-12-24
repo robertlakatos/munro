@@ -78,15 +78,18 @@ model inputs that an onboard computer would have: the environment file, the thre
   from the summed counts and exposure. The footprint size depends on θ itself, so the mapper iterates three times.
   See Q53.
 - **Muon density** (`DensityMapper`): for a position with at least 1 h of exposure, the telescope histogram is fitted
-  with a uniform-overburden model, ln T = a + b(sec θ − 1). The residual of each pixel offset is back-projected along
-  its direction onto the plane at the structure height. Positions are combined, weighted by counts. See Q52.
+  with a uniform-overburden model, ln T = a + b(sec θ − 1), over the directions that cross the whole structure. The
+  residual of each pixel offset is back-projected along its direction onto the middle plane of the structure. Positions are combined, weighted by counts. See Q52.
 
 ## Known limits
 
-- The structure height (2.8 m) is site-survey input. The back-projection puts a void at that height only.
+- The structure's outer box (outline, bottom and top) is site-survey input, taken from the scene's outer geometry
+  as the planner takes it; its interior is never used. The back-projection puts a void in the middle plane of
+  the box (2.8 m) only. Telescope directions that leave the structure sideways are ignored.
 - The muon map is a relative 2D picture, not a 3D density reconstruction. Its resolution is about the plane
   separation times the height over the pixel pitch (≈ 0.25 m at 3 m).
-- With 15 positions × 11 h, the void appears at about 3σ; single bright cells at the edge of coverage are noise.
+- With 15 positions × 11 h, the void appears at about 4σ (the fixed-seed acceptance run: peak +8 % at 0.13 m from
+  the void centre, 3.7σ). Single bright cells at the edge of coverage are noise.
 - The moisture map cannot be sharper than the footprint. RMSE against the raster itself is ≈ 0.07 m³/m³; RMSE
   against the footprint-weighted truth along the track is below 0.05 (the acceptance criterion; Q53).
 - The carrier is a placeholder box (ADR-0004). The robot model comes from the robot team.
