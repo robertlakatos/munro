@@ -50,6 +50,9 @@ ignore = [
 # Physics notation (θ, ρ, ϱ, α, −, ×) in docstrings and comments mirrors docs/physics_models.md.
 "cosmic_emulator/**" = ["RUF001", "RUF002", "RUF003"]
 "cosmic_planner/**" = ["RUF001", "RUF002", "RUF003"]
+"../physics/validation/**" = ["RUF001", "RUF002", "RUF003"]
+"../tools/make_golden.py" = ["RUF001", "RUF002", "RUF003"]
+"../tools/validation_report.py" = ["RUF001", "RUF002", "RUF003"]
 # Warp kernels take their arrays positionally (wp.launch inputs), and they are not methods.
 "cosmic_emulator/src/cosmic_emulator/backends/warp_kernels.py" = ["RUF001", "RUF002", "RUF003", "PLR0913", "PLR0917", "N803"]
 
@@ -71,6 +74,9 @@ files = [
     "cosmic_planner/src",
     "cosmic_planner/tests",
     "../tools/build_tables.py",
+    "../tools/make_golden.py",
+    "../tools/validation_report.py",
+    "../physics/validation",
 ]
 warn_unreachable = true
 # Test directories have no __init__.py; with these bases each test module is named after its path
@@ -82,6 +88,7 @@ mypy_path = [
     "$MYPY_CONFIG_FILE_DIR/cosmic_emulator/src",
     "$MYPY_CONFIG_FILE_DIR/cosmic_planner/src",
     "$MYPY_CONFIG_FILE_DIR",
+    "$MYPY_CONFIG_FILE_DIR/../physics/validation",
 ]
 # trimesh ships type information but leaves some functions unannotated.
 untyped_calls_exclude = ["trimesh"]

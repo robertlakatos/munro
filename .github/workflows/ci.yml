@@ -53,6 +53,8 @@ jobs:
       # (docs/physics_models.md section 3.2); a missing table fails the emulator tests instead of skipping.
       MUNRO_PDG_CACHE: ${{ github.workspace }}/.pdg-cache
       MUNRO_REQUIRE_TABLES: "1"
+      # T10: download-only reference datasets (physics/reference/), checked against their SHA-256.
+      MUNRO_REFERENCE_CACHE: ${{ github.workspace }}/.reference-cache
     steps:
       - uses: actions/checkout@v7
 
@@ -70,10 +72,10 @@ jobs:
         run: uv sync --locked
 
       - name: ruff check
-        run: uv run ruff check . ../tools/mutation_score.py ../tools/build_tables.py ../ros2
+        run: uv run ruff check . ../tools/mutation_score.py ../tools/build_tables.py ../tools/make_golden.py ../tools/validation_report.py ../physics/validation ../ros2
 
       - name: ruff format --check
-        run: uv run ruff format --check . ../tools/mutation_score.py ../tools/build_tables.py ../ros2
+        run: uv run ruff format --check . ../tools/mutation_score.py ../tools/build_tables.py ../tools/make_golden.py ../tools/validation_report.py ../physics/validation ../ros2
 
       - name: mypy --strict
         run: uv run mypy
@@ -94,6 +96,28 @@ jobs:
 
       - name: pytest with branch coverage (>= 90 %)
         run: uv run pytest --cov --cov-branch --cov-report=term-missing
+
+      # T10: reference checks against the datasets of physics/reference/ (fails on any check outside its
+      # tolerance without a deviation recorded in QUESTIONS.md). The BESS-TeV table is extracted with pdftotext.
+      - name: Cache the reference datasets
+        uses: actions/cache@v6
+        with:
+          path: .reference-cache
+          key: reference-data-${{ hashFiles('physics/validation/reference_data.py') }}
+
+      - name: Validation report
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
+          uv run python ../physics/validation/reference_data.py fetch
+          uv run python ../tools/validation_report.py --tables-root .. --out "$RUNNER_TEMP/validation"
+
+      - name: Upload the validation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: validation-report
+          path: ${{ runner.temp }}/validation
+          if-no-files-found: ignore
 
       # CLAUDE.md section 7 determinism gate: two runs with the same seed give byte-identical recordings.
       - name: Emulator determinism (two runs, byte-identical)

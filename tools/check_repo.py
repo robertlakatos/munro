@@ -72,6 +72,12 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "ros2/cosmic_bringup/package.xml",
     "Dockerfile",
     "compose.yaml",
+    "physics/reference/README.md",
+    "physics/validation/validation_checks.py",
+    "tests/golden",
+    "tools/make_golden.py",
+    "tools/validation_report.py",
+    "docs/validation/report.md",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus
