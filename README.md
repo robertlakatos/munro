@@ -20,7 +20,8 @@ Simulation and onboard software for a robot system that uses natural cosmic rays
 | Test scenes | [scenes](scenes) |
 | Onboard-style analysis (muon telescope, heat maps) | [python/cosmic_analysis](python/cosmic_analysis) |
 | Viewer node and Foxglove layout | [ros2/cosmic_viewer](ros2/cosmic_viewer) |
-| Guides: demo (`docker compose up demo`), viewer, Isaac Sim quick-start | [docs/guides](docs/guides) |
+| Live mapping demo without ROS (`uv run cosmic-live imaging` / `field`) | [python/cosmic_live](python/cosmic_live) |
+| Guides: demo (`docker compose up demo`), viewer, live mapping demo, Isaac Sim quick-start | [docs/guides](docs/guides) |
 | 3D assets (USD, GLB, STL) | [assets/cosmic_v0](assets/cosmic_v0) |
 
 ## Working on a task

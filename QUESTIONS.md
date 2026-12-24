@@ -409,3 +409,29 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). The analysis is what onboard software will do with real data, so it must not sit in the emulator (b). In the ROS package (c) it would escape the plain-pytest gates. The package reads the environment file and the threshold table (model inputs), never truth topics or emulator internals. It reaches the 90 % coverage gate (100 %).
 - Temporary choice: (a), in the uv workspace, the ROS virtual environment (`tools/setup_ros_venv.sh`), mypy and the coverage gate.
 - Answer: (a), decided by the agent (T12); CLAUDE.md §4 can list it when the user next edits the brief.
+
+## Q52 – Muon density map of the live demo (T13, 2026-12-24)
+- Question: T13 asks for a muon density map from the raw records of several positions. The spec and the physics models describe the detector, not an imaging reconstruction. How should the demo turn the telescope histograms into a map?
+- Options: (a) per position, fit the histogram with a uniform-overburden model ln T = a + b(sec θ − 1), weighted by counts. Back-project each pixel offset's residual along its direction onto a horizontal plane at the structure height, and combine positions weighted by counts. (b) A full tomographic inversion (3D, with a material model), which needs a reconstruction method the project has not chosen yet. (c) Divide by the open-sky expectation only (the T12 heat map), without a structure model.
+- Recommendation: (a). It uses only the raw records, the telescope geometry and one site-survey number (the structure height, 2.8 m for `slab_void`). The fit removes the overall slab attenuation, so only local deviations remain. Option (c) would be dominated by the slab's sec θ dependence.
+- Details: a position counts only after at least 3600 s of exposure (`MIN_POSITION_EXPOSURE_S`), so samples taken while moving never enter the map. Pixel offsets with fewer than 20 expected counts are skipped.
+- Temporary choice: (a), in `cosmic_analysis.mapping.DensityMapper`. Acceptance: the maximum of the well-covered map lies within 0.5 m of the void centre.
+- Answer: (a), decided by the agent (T13); a 3D reconstruction is later work.
+
+## Q53 – Soil-moisture map of the live demo (T13, 2026-12-24)
+- Question: (1) How fine can the moisture map be? (2) What should the acceptance criterion compare against? (3) Where do the site calibration values come from?
+- Facts: each neutron count averages the soil over a footprint with R86 ≈ 190 m (`docs/physics_models.md` §4.3). A map on fine cells cannot be sharper than that. With point weights (singular at r → 0), the map was dominated by the nearest sample (RMSE 0.19).
+- Options for (1): (a) 20 m cells with weights integrated over each cell (the module's own cell takes the cumulative weight inside the disc of equal area); (b) 4 m cells like the raster.
+- Options for (2): (a) the RMSE against the footprint-weighted truth at the track positions, ≤ 0.05 m³/m³; (b) the RMSE against the raster itself, ≤ 0.05.
+- Options for (3): (a) take the bulk density and lattice water from the scene's terrain (the site survey of a real campaign) and N0 and the intensity scale from the environment file (`needs_measurement`); (b) fit them from the data.
+- Recommendation: (a) for all three. The footprint smoothing makes the raster RMSE ≈ 0.07 at any cell size, so criterion (b) would test the physics of the footprint, not the mapper. Fitting the calibration (3b) needs ground samples, as in a real campaign.
+- Temporary choice: (a), (a), (a). The T13 card states the criterion against the footprint-weighted truth along the track. With 20 m cells the measured values are 0.041 (footprint truth) and 0.070 (raster).
+- Answer: (a), (a), (a), decided by the agent (T13).
+
+## Q54 – A new pure package `cosmic_live` with `foxglove-sdk` (T13, 2026-12-24)
+- Question: the live demo must run without ROS, Docker or a GPU and serve Foxglove. Where does it live, and what may it depend on?
+- Options: (a) a sixth pure package `python/cosmic_live` that depends on the other packages and on `foxglove-sdk` (MIT, abi3 wheels for x86_64 and aarch64, no further dependencies); (b) add the runner to `cosmic_analysis`, which would pull a WebSocket server into an analysis library; (c) only the ROS 2 path (`cosmic_viewer` + `foxglove_bridge`), which needs ROS.
+- Recommendation: (a). The mappers stay in `cosmic_analysis` (onboard-style, no transport); the runner, the presets and the Foxglove messages are a tool. The demo also shows the scene geometry and, labelled and hidden by default, the truth moisture raster: the runner loads it from the scene for comparison only, and the mappers never see it (CLAUDE.md §5 rule 8). The demo topics (`/maps/*`, `/pods/*`, `/scene/*`, `/demo/status`) are not the detector contract and touch no frozen interface.
+- Details: the imaging preset plans with `cosmic-plan` (`--theta-max-deg 40 --spacing-m 0.5 --capsules 2`, 15 positions in 8 rounds). Measurement and transfer times are scaled by 0.05 and the time acceleration is 1000, so the campaign fits into about 7 minutes of wall-clock time. The T13 card says "demo environment files": the presets instead override `simulation.time_acceleration` of the scene's own environment file in memory (and `--time-acceleration` on the command line), so no second copy of the environment file has to be kept in step.
+- Temporary choice: (a), in the uv workspace, mypy, the coverage report and the ROS virtual environment (the workspace conftest imports every package).
+- Answer: (a), decided by the agent (T13); CLAUDE.md §4 can list it when the user next edits the brief.
