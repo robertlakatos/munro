@@ -12,10 +12,15 @@ scene to reach the bottom plane (``transport.energy_needed_mev``, the emulator's
 ratio of the integral intensity above that energy to the integral intensity above the open-sky detector
 threshold scales the open-sky expectation of T12 (``telescope.open_sky_rate_hz``).
 
-**Residual per position.** A smooth correction ln(N / N_design) = a + b (sec θ − 1) is fitted by weighted
-least squares (weights = counts) over the valid offsets. It absorbs the flux normalisation and the smooth
-angular approximations of the expectation (QUESTIONS.md Q50). The residual N / (N_design · fit) − 1 is the
-local excess (more muons than the design lets through: missing material) or deficit (extra material).
+**Residuals.** A smooth correction ln(N / N_design) = a + b (sec θ − 1) + c ln T_design is fitted by
+weighted least squares (weights = counts) over **all positions at once**. a is the flux normalisation, b the
+smooth angular approximations of the expectation (QUESTIONS.md Q50) and c a model error that grows with the
+design's own attenuation (range tables, spectrum shape); all three belong to the telescope and the site, not
+to one position. Fitting them per position would absorb any defect large enough to change a position's
+total counts or its angular shape: in the story recording, honeycombed concrete of 2 m × 2 m raised the
+total counts of the pod beneath it by 0.75 %, and the per-position fit hid two thirds of it (Q56). The
+residual N / (N_design · fit) − 1 is the local excess (more muons than the design lets through: missing
+material) or deficit (extra material).
 
 **Layers.** Each imaged structure is a layer: a horizontal plane in the middle of its surveyed box. Every
 offset whose central ray crosses a layer's plane inside its outline adds its residual there, weighted by
@@ -168,33 +173,87 @@ class DesignExpectation:
         return result.reshape(OFFSETS, OFFSETS)
 
 
+def _sec_minus_one() -> FloatArray:
+    di, dj = _offsets()
+    result: FloatArray = np.sqrt(1.0 + (np.hypot(di, dj) * BAR_WIDTH_M / SEPARATION_M) ** 2) - 1.0
+    return result
+
+
+#: Parameters of the correction model ln(N / N_design) = a + b (sec θ − 1) + c ln T_design.
+FIT_PARAMETERS: Final = 3
+
+
 @dataclass(frozen=True, slots=True)
-class DesignResidual:
-    """Residual of one position against the design (module docstring)."""
+class PositionData:
+    """One measurement position against the design: its counts, expectation and ray crossings per layer.
 
-    residual: FloatArray
-    weight: FloatArray
-    valid: BoolArray
+    Only offsets with at least ``min_expected`` expected counts are kept (``valid``); the fit uses those
+    with counts as well (``usable``, the logarithm needs them).
+    """
+
+    counts: FloatArray
+    expected: FloatArray
+    features: FloatArray
+    """(cells, 3): 1, sec θ − 1 and ln T_design of every kept offset."""
+    usable: BoolArray
+    crossings: tuple[tuple[FloatArray, FloatArray, BoolArray], ...]
+    """Per layer: x and y of every kept offset's central ray at the layer plane, and whether it is inside."""
+
+    def normal_equations(self) -> tuple[FloatArray, FloatArray]:
+        """XᵀWX and XᵀWy of the position's usable offsets (W = counts, y = ln N/N_design)."""
+        w = self.counts[self.usable]
+        x = self.features[self.usable]
+        y = np.log(w / self.expected[self.usable])
+        return x.T @ (x * w[:, None]), x.T @ (w * y)
+
+    def corrected(self, coefficients: FloatArray) -> FloatArray:
+        """Expected counts with the shared correction applied."""
+        result: FloatArray = self.expected * np.exp(self.features @ coefficients)
+        return result
 
 
-def design_residual(histogram: TransmissionHistogram, ratio: FloatArray, min_expected: float) -> DesignResidual:
-    """Counts against the design expectation with a smooth sec θ correction (module docstring)."""
+def position_data(
+    histogram: TransmissionHistogram,
+    ratio: FloatArray,
+    min_expected: float,
+    *,
+    slopes_xy: tuple[FloatArray, FloatArray],
+    telescope_xyz_m: tuple[float, float, float],
+    layers: Sequence[Layer],
+) -> PositionData | None:
+    """Counts against the design at one position, or None if too few offsets can be fitted."""
     expected = histogram.expected_rate_hz * histogram.exposure_s * ratio
     counts = histogram.counts.astype(np.float64)
-    usable = (expected >= min_expected) & (counts > 0)
-    residual = np.zeros((OFFSETS, OFFSETS))
+    valid = (expected >= min_expected) & (ratio > 0.0)
+    usable = valid & (counts > 0)
     if int(usable.sum()) < MIN_FIT_CELLS:
-        return DesignResidual(residual, np.zeros_like(residual), np.zeros_like(usable))
-    di, dj = _offsets()
-    sec_minus_one = np.sqrt(1.0 + (np.hypot(di, dj) * BAR_WIDTH_M / SEPARATION_M) ** 2) - 1.0
-    design = np.column_stack([np.ones(int(usable.sum())), sec_minus_one[usable]])
-    sqrt_w = np.sqrt(counts[usable])
-    log_ratio = np.log(counts[usable] / expected[usable])
-    coefficients, *_ = np.linalg.lstsq(design * sqrt_w[:, None], log_ratio * sqrt_w, rcond=None)
-    corrected = expected * np.exp(coefficients[0] + coefficients[1] * sec_minus_one)
-    valid = (expected >= min_expected) & (corrected > 0.0)
-    residual[valid] = counts[valid] / corrected[valid] - 1.0
-    return DesignResidual(residual, np.where(valid, corrected, 0.0), valid)
+        return None
+    x0, y0, z0 = telescope_xyz_m
+    crossings = []
+    for layer in layers:
+        height = layer.survey.height_m - z0
+        x = x0 + slopes_xy[0][valid] * height
+        y = y0 + slopes_xy[1][valid] * height
+        inside = layer.survey.contains_xy(x, y) & (height > 0.0)
+        crossings.append((x, y, inside))
+    features = np.column_stack([np.ones(int(valid.sum())), _sec_minus_one()[valid], np.log(ratio[valid])])
+    return PositionData(counts[valid], expected[valid], features, usable[valid], tuple(crossings))
+
+
+def shared_fit(positions: Sequence[PositionData]) -> FloatArray:
+    """Coefficients (a, b, c) fitted over every position at once (weighted least squares, module docstring).
+
+    Parameters the data cannot determine (for example c when no ray crossed a structure) stay at zero.
+    """
+    xtwx = np.zeros((FIT_PARAMETERS, FIT_PARAMETERS))
+    xtwy = np.zeros(FIT_PARAMETERS)
+    for position in positions:
+        matrix, vector = position.normal_equations()
+        xtwx += matrix
+        xtwy += vector
+    coefficients, *_ = np.linalg.lstsq(xtwx, xtwy, rcond=None)
+    result: FloatArray = np.asarray(coefficients, dtype=np.float64)
+    return result
 
 
 @dataclass
@@ -206,40 +265,31 @@ class LayeredDensityMapper:
     expectation: DesignExpectation
     min_expected: float
     min_exposure_s: float = MIN_POSITION_EXPOSURE_S
-    weighted_residual: FloatArray = field(init=False)
-    weight: FloatArray = field(init=False)
-    positions: int = 0
+    finished: list[PositionData] = field(default_factory=list)
 
-    def __post_init__(self) -> None:
-        """Empty sums, one plane per layer."""
-        shape = (len(self.layers), self.grid.nx, self.grid.ny)
-        self.weighted_residual = np.zeros(shape)
-        self.weight = np.zeros(shape)
+    @property
+    def positions(self) -> int:
+        """Finished measurement positions in the map."""
+        return len(self.finished)
 
-    def project(
+    def measure(
         self, telescope_xyz_m: tuple[float, float, float], yaw_rad: float, histogram: TransmissionHistogram
-    ) -> tuple[FloatArray, FloatArray]:
-        """(weighted residual, weight) of one position on every layer, without adding it."""
-        shape = (len(self.layers), self.grid.nx, self.grid.ny)
-        sums, weights = np.zeros(shape), np.zeros(shape)
-        x0, y0, z0 = telescope_xyz_m
-        if not any(layer.survey.height_m > z0 for layer in self.layers):
-            return sums, weights
-        part = design_residual(histogram, self.expectation.ratio(telescope_xyz_m, yaw_rad), self.min_expected)
-        if not part.valid.any():
-            return sums, weights
-        slope_x, slope_y = offset_slopes(yaw_rad)
-        for index, layer in enumerate(self.layers):
-            height = layer.survey.height_m - z0
-            if height <= 0.0:
-                continue
-            x, y = x0 + slope_x * height, y0 + slope_y * height
-            use = part.valid & layer.survey.contains_xy(x, y)
-            if not use.any():
-                continue
-            splat(self.grid, x[use], y[use], part.residual[use] * part.weight[use], sums[index])
-            splat(self.grid, x[use], y[use], part.weight[use], weights[index])
-        return sums, weights
+    ) -> PositionData | None:
+        """One position's data if it saw any layer from below and has enough counts; nothing is added."""
+        if not any(layer.survey.height_m > telescope_xyz_m[2] for layer in self.layers):
+            return None
+        ratio = self.expectation.ratio(telescope_xyz_m, yaw_rad)
+        data = position_data(
+            histogram,
+            ratio,
+            self.min_expected,
+            slopes_xy=offset_slopes(yaw_rad),
+            telescope_xyz_m=telescope_xyz_m,
+            layers=self.layers,
+        )
+        if data is None or not any(inside.any() for _, _, inside in data.crossings):
+            return None
+        return data
 
     def add(
         self, telescope_xyz_m: tuple[float, float, float], yaw_rad: float, histogram: TransmissionHistogram
@@ -247,19 +297,36 @@ class LayeredDensityMapper:
         """Add a finished measurement position; False if it was too short or saw no layer."""
         if histogram.exposure_s < self.min_exposure_s:
             return False
-        sums, weights = self.project(telescope_xyz_m, yaw_rad, histogram)
-        if not np.any(weights > 0.0):
+        data = self.measure(telescope_xyz_m, yaw_rad, histogram)
+        if data is None:
             return False
-        self.weighted_residual += sums
-        self.weight += weights
-        self.positions += 1
+        self.finished.append(data)
         return True
 
-    def maps(self, extra: tuple[FloatArray, FloatArray] | None = None) -> tuple[FloatArray, FloatArray, FloatArray]:
-        """(relative excess, weight, significance) per layer and cell; ``extra`` adds an unfinished position."""
-        sums, weights = self.weighted_residual, self.weight
-        if extra is not None:
-            sums, weights = sums + extra[0], weights + extra[1]
+    def parts(self, extra: Sequence[PositionData] = ()) -> tuple[FloatArray, FloatArray]:
+        """(Σ weight·residual, Σ weight) per layer and cell, with ``extra`` unfinished positions included.
+
+        The correction is fitted over every position at once, then each position's residual counts
+        N − N_corrected (weight N_corrected) are splatted where its rays cross each layer.
+        """
+        positions = [*self.finished, *extra]
+        shape = (len(self.layers), self.grid.nx, self.grid.ny)
+        sums, weights = np.zeros(shape), np.zeros(shape)
+        if not positions:
+            return sums, weights
+        coefficients = shared_fit(positions)
+        for position in positions:
+            corrected = position.corrected(coefficients)
+            excess = position.counts - corrected
+            for index, (x, y, inside) in enumerate(position.crossings):
+                if inside.any():
+                    splat(self.grid, x[inside], y[inside], excess[inside], sums[index])
+                    splat(self.grid, x[inside], y[inside], corrected[inside], weights[index])
+        return sums, weights
+
+    def maps(self, extra: Sequence[PositionData] = ()) -> tuple[FloatArray, FloatArray, FloatArray]:
+        """(relative excess, weight, significance) per layer and cell (module docstring)."""
+        sums, weights = self.parts(extra)
         values = np.divide(sums, weights, out=np.full(sums.shape, np.nan), where=weights > 0.0)
         significance = np.where(weights > 0.0, np.nan_to_num(values) * np.sqrt(weights), np.nan)
         return values, weights, significance

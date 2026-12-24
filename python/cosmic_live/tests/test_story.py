@@ -236,3 +236,15 @@ def test_story_command_line(
     assert server.main(["--record-only"]) == server.EXIT_ERROR
     with pytest.raises(SystemExit):
         cli.main(["story", "--help"])
+
+
+def test_exposure_follows_the_emulator_steps(plan: site.StoryPlan) -> None:
+    """Exposure counted per step at a pose, not in whole housekeeping periods (Q56)."""
+    run = record.StoryRun(plan, make_backend("warp", device="cpu", rng="host"))
+    steps = 6
+    for _ in range(steps):
+        run.step()
+    neutron = plan.mission.neutron_capsule  # stays in its depot slot at the start
+    expected_s = (steps - 1) * plan.step_ns / NS_PER_S * plan.time_acceleration
+    assert run.histogram(neutron).exposure_s == pytest.approx(expected_s)
+    assert run.histogram(neutron).counts is run.viewer.sessions[neutron].histogram.counts

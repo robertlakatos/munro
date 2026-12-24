@@ -6,6 +6,10 @@ only raw muon events, housekeeping and pod poses; ``sim/truth`` records are drop
 measured. It also keeps a small sample of the detected muon events (their pixel offsets give the
 directions the browser draws) and the rates of every housekeeping message.
 
+The muon maps use every imaging position. The moisture map uses the neutron pod only, while it rides on the
+carrier's deck (``SURVEY_MIN_Z_M``): that is the park survey. Each pod's exposure at a position is counted
+from the pose stream, step by step (:meth:`StoryRun.histogram`).
+
 **Output** (one directory, read by :mod:`cosmic_live.story.server` and ``web/app.js``):
 
 - ``site.json``: the as-designed geometry, layers, grids, gold maps, defects and model paths;
@@ -13,9 +17,9 @@ directions the browser draws) and the rates of every housekeeping message.
   defect scores per frame, committed positions, rates and the event index;
 - ``maps.bin``: per frame, for each layer the excess (int8, ``EXCESS_STEP``) and √weight (uint8,
   ``SQRT_WEIGHT_STEP``), then the moisture (uint8, ``THETA_STEP``) and its confidence (uint8, 1/255:
-  1 − exp(−footprint-weighted exposure / ``MOISTURE_EXPOSURE_SCALE_S``), an absolute display scale, so a short park
-  stop stays visible next to the imaging pods' long exposures);
+  1 − exp(−footprint-weighted exposure / ``MOISTURE_EXPOSURE_SCALE_S``), an absolute display scale);
   every plane row-major with x fastest (index iy·nx + ix);
+- ``histograms.npz``: the telescope histograms of the finished positions, for offline analysis.
 - ``events.bin``: sampled muon events, 8 bytes each (float32 real time, uint8 pod, int8 Δi, int8 Δj, pad).
 
 Times in the output are real (exposure) seconds: simulated time × time acceleration.
@@ -24,6 +28,7 @@ Times in the output are real (exposure) seconds: simulated time × time accelera
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import json
 import math
@@ -38,7 +43,7 @@ import numpy.typing as npt
 from cosmic_analysis.layers import DesignExpectation, LayeredDensityMapper
 from cosmic_analysis.mapping import GridSpec, MoistureMapper
 from cosmic_analysis.session import PlanarPose
-from cosmic_analysis.telescope import SEPARATION_M, open_sky_rate_hz, pixel_offset
+from cosmic_analysis.telescope import SEPARATION_M, TransmissionHistogram, open_sky_rate_hz, pixel_offset
 from cosmic_analysis.viewer import Viewer, yaw_rad
 from cosmic_core.channels import BAR_WIDTH_M
 from cosmic_emulator import records
@@ -52,6 +57,7 @@ from cosmic_live.story.site import LAYER_PRIMS, StoryPlan
 from cosmic_planner import mission as missions
 
 FloatArray = npt.NDArray[np.float64]
+IntArray = npt.NDArray[np.int64]
 
 RECORDING_FORMAT: Final = 1
 NS_PER_S: Final = 1_000_000_000
@@ -67,6 +73,13 @@ THETA_STEP: Final = 0.002
 GOLD_STEP_KG_M2: Final = 8.0
 INT8_LIMIT: Final = 127
 UINT8_LIMIT: Final = 255
+#: The neutron pod maps the park while it rides on the carrier's deck (deck top 0.474 m, Q55). The imaging
+#: pods stand under concrete, which shields and disturbs their soil footprint, and the neutron pod parked at
+#: the depot would weigh one spot with days of exposure; with a footprint of about 190 m either would swamp
+#: the 2 h park stops in every cell (QUESTIONS.md Q57).
+SURVEY_MIN_Z_M: Final = 0.25
+#: Telescope histograms of the finished positions: pose (x, y, z, yaw, exposure) and counts (25 × 25).
+HISTOGRAM_FILE: Final = "histograms.npz"
 #: Footprint-weighted exposure at which the moisture map is drawn at 63 % opacity (display scale only).
 MOISTURE_EXPOSURE_SCALE_S: Final = 1800.0
 EVENT_DTYPE: Final = np.dtype([("time_s", "<f4"), ("pod", "u1"), ("di", "i1"), ("dj", "i1"), ("pad", "u1")])
@@ -114,10 +127,13 @@ class StoryRun:
     positions: list[list[Any]] = field(init=False, default_factory=list)
     rates: dict[str, list[list[float]]] = field(init=False, default_factory=dict)
     events: list[tuple[float, int, int, int]] = field(init=False, default_factory=list)
+    histograms: list[tuple[float, float, float, float, float, IntArray]] = field(init=False, default_factory=list)
     event_count: int = field(init=False, default=0)
     _bins: dict[tuple[str, int], int] = field(init=False, default_factory=dict)
     _routes: dict[str, tuple[str, str]] = field(init=False, default_factory=dict)
     _last_housekeeping_ns: dict[str, int] = field(init=False, default_factory=dict)
+    _exposure_s: dict[str, float] = field(init=False, default_factory=dict)
+    _previous_step_ns: int | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
         """Build the emulator, the viewer sessions (histograms) and the mappers."""
@@ -162,13 +178,29 @@ class StoryRun:
         session = self.viewer.sessions[capsule_id]
         previous = self.poses.get(capsule_id)
         if previous is not None and session.pose is not None and planar.differs(session.pose):
-            exposure = session.histogram.exposure_s
-            added = self.density.add(self.telescope_xyz(previous), session.pose.yaw_rad, session.histogram)
+            exposure = self._exposure_s.get(capsule_id, 0.0)
+            histogram = self.histogram(capsule_id)
+            added = self.density.add(self.telescope_xyz(previous), session.pose.yaw_rad, histogram)
+            if added:
+                self.histograms.append(
+                    (*self.telescope_xyz(previous), session.pose.yaw_rad, exposure, histogram.counts.copy())
+                )
+            self._exposure_s[capsule_id] = 0.0
             if exposure >= self.density.min_exposure_s:
                 px, py, _ = previous.translation_m
                 self.positions.append([round(self.real_s(), DECIMALS), capsule_id, px, py, added])
         self.viewer.on_pose(capsule_id, planar)
         self.poses[capsule_id] = pose
+
+    def histogram(self, capsule_id: str) -> TransmissionHistogram:
+        """The pod's histogram at its current pose with the exposure counted from the pose stream.
+
+        The viewer counts exposure between housekeeping messages (1 Hz of simulation time, QUESTIONS.md
+        Q50), which at a time acceleration of 1000 is 1000 s: up to 3 % of a 10 h position. Here every
+        emulator step at the pose adds its interval, so the exposure matches the events exactly (Q56).
+        """
+        histogram = self.viewer.sessions[capsule_id].histogram
+        return dataclasses.replace(histogram, exposure_s=self._exposure_s.get(capsule_id, 0.0))
 
     def step(self) -> None:
         """Advance one emulator step."""
@@ -176,6 +208,11 @@ class StoryRun:
         poses = {c: scenario.capsules[c].trajectory.at(self.time_ns) for c in self.capsule_ids}
         for capsule_id, pose in poses.items():
             self._on_pose(capsule_id, pose)
+        if self._previous_step_ns is not None:  # the emulator's first step starts its clock: no events
+            interval_s = self.real_s(self.time_ns - self._previous_step_ns)
+            for capsule_id in self.capsule_ids:
+                self._exposure_s[capsule_id] = self._exposure_s.get(capsule_id, 0.0) + interval_s
+        self._previous_step_ns = self.time_ns
         for message in self.emulator.step(self.time_ns, poses):
             route = self._routes.get(message.topic)
             if route is None:
@@ -212,8 +249,10 @@ class StoryRun:
         self._last_housekeeping_ns[capsule_id] = stamp_ns
         if previous_ns is None or stamp_ns <= previous_ns:
             return
-        exposure_s = (stamp_ns - previous_ns) / NS_PER_S * acceleration
         x, y, z = pose.translation_m
+        if capsule_id != self.plan.mission.neutron_capsule or z < SURVEY_MIN_Z_M:
+            return  # only the neutron pod riding on the deck maps the park (module docstring)
+        exposure_s = (stamp_ns - previous_ns) / NS_PER_S * acceleration
         self.moisture.add(
             x,
             y,
@@ -226,17 +265,16 @@ class StoryRun:
 
     def density_parts(self) -> tuple[FloatArray, FloatArray]:
         """(Σ weight·residual, Σ weight) per layer, with the positions still being measured."""
-        sums, weights = self.density.weighted_residual.copy(), self.density.weight.copy()
+        extra = []
         for capsule_id, session in self.viewer.sessions.items():
             pose = self.poses.get(capsule_id)
-            if pose is None or session.pose is None or session.histogram.exposure_s < self.density.min_exposure_s:
+            histogram = self.histogram(capsule_id)
+            if pose is None or session.pose is None or histogram.exposure_s < self.density.min_exposure_s:
                 continue
-            extra_sums, extra_weights = self.density.project(
-                self.telescope_xyz(pose), session.pose.yaw_rad, session.histogram
-            )
-            sums += extra_sums
-            weights += extra_weights
-        return sums, weights
+            data = self.density.measure(self.telescope_xyz(pose), session.pose.yaw_rad, histogram)
+            if data is not None:
+                extra.append(data)
+        return self.density.parts(extra)
 
 
 def site_document(plan: StoryPlan, gold_layers: FloatArray) -> dict[str, Any]:
@@ -373,6 +411,12 @@ def record(plan: StoryPlan, backend: Backend, out_dir: Path, progress: Progress 
     for name in ("time_s", "pod", "di", "dj"):
         packed[name] = events[name]
     packed.tofile(out_dir / "events.bin")
+    if run.histograms:  # finished positions, for offline analysis of the maps (not served)
+        np.savez_compressed(
+            out_dir / HISTOGRAM_FILE,
+            pose=np.array([h[:5] for h in run.histograms]),
+            counts=np.stack([h[5] for h in run.histograms]),
+        )
     story = {
         "format": RECORDING_FORMAT,
         **mission_document(plan.mission),
