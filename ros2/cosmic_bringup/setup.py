@@ -14,6 +14,7 @@ setup(
         (f"share/{PACKAGE}/launch", [str(path) for path in sorted(Path("launch").glob("*.launch.py"))]),
     ],
     install_requires=["setuptools"],
+    extras_require={"test": ["pytest"]},
     zip_safe=True,
     maintainer="TBD",
     maintainer_email="maintainer@example.com",

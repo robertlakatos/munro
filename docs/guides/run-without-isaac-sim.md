@@ -65,7 +65,7 @@ Isaac Sim takes the place of `pose_player`: it publishes `/clock`, and `/tf` wit
 
 ```bash
 ros2 run cosmic_emulator_node cosmic_emulator_node --ros-args -p use_sim_time:=true \
-    -p scene:=$MUNRO_ROOT/scenes/slab_void/scene.usda -p tables_root:=$MUNRO_ROOT/tables
+    -p scene:=$MUNRO_ROOT/scenes/slab_void/scene.usda -p tables_root:=$MUNRO_ROOT
 ```
 
 The Isaac Sim extension (T11) is the alternative that runs the same core inside the simulator.

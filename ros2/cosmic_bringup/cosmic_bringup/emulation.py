@@ -88,6 +88,10 @@ def _setup(context: LaunchContext) -> list[object]:
         RegisterEventHandler(
             OnProcessExit(target_action=player, on_exit=[EmitEvent(event=Shutdown(reason="scenario finished"))])
         ),
+        # Without the emulator the player would wait for its publishers forever.
+        RegisterEventHandler(
+            OnProcessExit(target_action=emulator, on_exit=[EmitEvent(event=Shutdown(reason="emulator exited"))])
+        ),
     ]
     if record:
         command = ["ros2", "bag", "record", "--storage", "mcap", "--all", "--use-sim-time"]
@@ -103,7 +107,7 @@ def emulation_description(*, scene: str, scenario: str, duration_s: float = 0.0)
         "munro_root": ("", "repository root (default: $MUNRO_ROOT, else the current directory)"),
         "scene": (scene, "USD scene, relative to munro_root"),
         "environment_file": ("", "environment file instead of the scene's, relative to munro_root"),
-        "tables_root": ("tables", "base of relative table paths, relative to munro_root (QUESTIONS.md Q30)"),
+        "tables_root": (".", "base of relative table paths such as tables/..., relative to munro_root (Q30)"),
         "scenario": (scenario, "pose scenario: a file of cosmic_pose_scripts/scenarios or an absolute path"),
         "capsule_ids": ("", "comma-separated subset of the pods (default: all of the environment file)"),
         "duration_s": (str(duration_s), "simulated duration in seconds; 0 runs until stopped"),

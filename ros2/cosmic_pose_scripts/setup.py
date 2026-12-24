@@ -14,6 +14,7 @@ setup(
         (f"share/{PACKAGE}/scenarios", [str(path) for path in sorted(Path("scenarios").glob("*.yaml"))]),
     ],
     install_requires=["setuptools"],
+    extras_require={"test": ["pytest"]},
     zip_safe=True,
     maintainer="TBD",
     maintainer_email="maintainer@example.com",

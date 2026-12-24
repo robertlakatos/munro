@@ -26,7 +26,7 @@ ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true bag:=field
 | `munro_root` | `$MUNRO_ROOT` or the current directory | Base of the scene, the environment file and the tables |
 | `scene` | per launch file | USD scene |
 | `environment_file` | `""` | Environment file instead of the scene's |
-| `tables_root` | `tables` | Base of relative table paths |
+| `tables_root` | `.` | Base of relative table paths such as `tables/muon_emin_v0.h5` in the environment file |
 | `scenario` | per launch file | File in `cosmic_pose_scripts/scenarios`, or an absolute path |
 | `capsule_ids` | `""` | Subset of the pods |
 | `duration_s` | per launch file | Simulated duration; `0` runs until stopped |
