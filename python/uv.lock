@@ -134,7 +134,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "jsonschema", specifier = ">=4.26" },
-    { name = "numpy", specifier = ">=2.5" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 
@@ -148,6 +148,7 @@ dependencies = [
     { name = "h5py" },
     { name = "numpy" },
     { name = "pyarrow" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -155,8 +156,9 @@ requires-dist = [
     { name = "cosmic-core", editable = "cosmic_core" },
     { name = "cosmic-scene", editable = "cosmic_scene" },
     { name = "h5py", specifier = ">=3.12" },
-    { name = "numpy", specifier = ">=2.5" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pyarrow", specifier = ">=18" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 
 [[package]]
@@ -173,7 +175,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "cosmic-core", editable = "cosmic_core" },
-    { name = "numpy", specifier = ">=2.5" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "trimesh", specifier = ">=5.2" },
     { name = "usd-core", specifier = ">=26.11" },
 ]

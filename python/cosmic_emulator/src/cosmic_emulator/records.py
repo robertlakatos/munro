@@ -6,6 +6,7 @@ them one to one. ``float32`` message fields are held as Python floats and narrow
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -24,8 +25,11 @@ INTERFACE_VERSION: Final = "0.3.0"
 MUON_EVENTS: Final = "muon/events"
 NEUTRON_PULSES: Final = "neutron/pulses"
 HOUSEKEEPING: Final = "housekeeping"
+IMU: Final = "imu"
 MUON_TRUTH: Final = "sim/truth/muon"
 NEUTRON_TRUTH: Final = "sim/truth/neutron"
+#: Every topic suffix of one pod, in the order of the spec table.
+TOPIC_SUFFIXES: Final = (MUON_EVENTS, NEUTRON_PULSES, HOUSEKEEPING, IMU, MUON_TRUTH, NEUTRON_TRUTH)
 
 
 def topic(capsule_id: str, suffix: str) -> str:
@@ -126,6 +130,11 @@ class Message:
 
     topic: str
     record: Record
+
+
+def all_topics(capsule_ids: Sequence[str]) -> list[str]:
+    """Return every topic of the given pods (spec section 5), sorted."""
+    return sorted(topic(capsule_id, suffix) for capsule_id in capsule_ids for suffix in TOPIC_SUFFIXES)
 
 
 def muon_frame(capsule_id: str) -> str:
