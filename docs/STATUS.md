@@ -18,10 +18,12 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | T10 | Reference data and validation (no Geant4) | [#10](https://github.com/robertlakatos/munro/issues/10) | Done | [#23](https://github.com/robertlakatos/munro/pull/23) |
 | T11 | Isaac Sim extension | [#11](https://github.com/robertlakatos/munro/issues/11) | Todo | |
 | T12 | Viewer, Isaac Sim quick-start and release 1.0 | [#12](https://github.com/robertlakatos/munro/issues/12) | In review (part; see below) | [#24](https://github.com/robertlakatos/munro/pull/24) |
-| T13 | Live mapping demo | [#25](https://github.com/robertlakatos/munro/issues/25) | In review | [#26](https://github.com/robertlakatos/munro/pull/26) |
+| T13 | Live mapping demo | [#25](https://github.com/robertlakatos/munro/issues/25) | Done | [#26](https://github.com/robertlakatos/munro/pull/26) |
+| T14 | Story demo: bridge, garage and park | [#27](https://github.com/robertlakatos/munro/issues/27) | In review | |
 
 Suggested order: T00 → T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08 → T09 → T10 → T11 → T12.
 Order chosen by the user after T10 (2026-12-24): T12 → T13 (live mapping demo) → human validation → T11.
+After the T13 validation the user asked for a story demo first (2026-12-24): T14 → human validation → T11.
 T05 can start right after T02; T08 can run in parallel with T06–T07.
 
 ## T12 – delivered and deferred (QUESTIONS.md Q48)
