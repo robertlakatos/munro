@@ -24,7 +24,8 @@ from cosmic_planner.validate import (
     times_measured,
 )
 
-VECTORS = Path(__file__).resolve().parents[3] / "tests" / "vectors"
+#: Search upwards: mutmut runs these tests from a copy in ``cosmic_planner/mutants/``.
+VECTORS = next(d for d in Path(__file__).resolve().parents if (d / "docs" / "spec.md").is_file()) / "tests" / "vectors"
 
 
 def load(name: str) -> Any:
@@ -139,3 +140,31 @@ def test_round_robin_is_valid(n: int, k: int) -> None:
     plan = round_robin_plan(n, k)
     assert check_plan(n, k, plan)
     assert {a.round for a in plan} == set(range(rounds_needed(n, k)))
+
+
+@pytest.mark.parametrize(
+    ("call", "name"),
+    [
+        (lambda: ceil_div(-1, 2), "a"),
+        (lambda: ceil_div(1, -2), "b"),
+        (lambda: capsules_needed(-1, 1, 1, 1), "n"),
+        (lambda: capsules_needed(1, -1, 1, 1), "t_pos_s"),
+        (lambda: capsules_needed(1, 1, -1, 1), "t_move_s"),
+        (lambda: capsules_needed(1, 1, 1, -1), "t_window_s"),
+        (lambda: round_robin_plan(-1, 1), "n"),
+        (lambda: round_robin_plan(1, 0), "capsule"),
+    ],
+)
+def test_errors_name_the_argument(call: Any, name: str) -> None:
+    with pytest.raises(ValueError, match=rf"^(round-robin needs at least one )?{name}\b"):
+        call()
+
+
+def test_plan_problems_lists_every_kind() -> None:
+    """A plan with a bound, a position and a slot problem reports all three."""
+    plan = [Assignment(0, 0, 0), Assignment(0, 0, 0), Assignment(0, 5, 1)]
+    problems = plan_problems(3, 1, plan)
+    assert any("out of range" in p for p in problems)
+    assert "position 0 measured 2 times" in problems
+    assert "position 2 measured 0 times" in problems
+    assert "capsule 0 used twice in round 0" in problems
