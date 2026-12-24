@@ -14,6 +14,7 @@ SCENARIOS = sorted((Path(__file__).resolve().parents[1] / "scenarios").glob("*.y
 
 
 def test_names() -> None:
+    pytest.importorskip("rclpy")
     from cosmic_pose_scripts.pose_player import _names  # noqa: PLC0415
 
     assert _names(" a, ,b ,a") == {"a", "b"}
@@ -36,3 +37,22 @@ def test_transform_message() -> None:
 def test_scenarios_load(path: Path) -> None:
     scenario = load_scenario(path)
     assert scenario.capsules
+
+
+def test_plan_becomes_a_campaign(tmp_path: Path) -> None:
+    """A cosmic-plan file plays as a scenario: every pod dynamic, measuring between the routes (T08)."""
+    pytest.importorskip("cosmic_planner")
+    pytest.importorskip("rclpy")
+    import os  # noqa: PLC0415
+
+    from cosmic_planner.cli import main as plan_main  # noqa: PLC0415
+    from cosmic_pose_scripts.pose_player import plan_scenario  # noqa: PLC0415
+
+    root = Path(os.environ.get("MUNRO_ROOT", Path(__file__).resolve().parents[3]))
+    plan = tmp_path / "plan.yaml"
+    scene = root / "scenes" / "slab_void" / "scene.usda"
+    assert plan_main(["--scene", str(scene), "--window-h", "48", "--out", str(plan), "--capsules", "2"]) == 0
+    scenario = plan_scenario(plan, measure_s=5.0, time_scale=0.01)
+    assert sorted(scenario.capsules) == ["c01", "c02"]
+    assert not any(script.static for script in scenario.capsules.values())
+    assert scenario.duration_ns is not None

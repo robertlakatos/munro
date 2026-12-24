@@ -17,6 +17,7 @@ from hypothesis import HealthCheck, settings
 # hides the installed package. Importing the packages here first keeps them in sys.modules.
 import cosmic_core  # noqa: F401
 import cosmic_emulator  # noqa: F401
+import cosmic_planner  # noqa: F401
 import cosmic_scene  # noqa: F401
 
 #: CLAUDE.md section 7: the ci profile runs at least 200 examples per property, reproducibly.

@@ -12,6 +12,7 @@ resolution-markers = [
 members = [
     "cosmic-core",
     "cosmic-emulator",
+    "cosmic-planner",
     "cosmic-scene",
 ]
 
@@ -19,6 +20,7 @@ members = [
 dev = [
     { name = "cosmic-core", editable = "cosmic_core" },
     { name = "cosmic-emulator", editable = "cosmic_emulator" },
+    { name = "cosmic-planner", editable = "cosmic_planner" },
     { name = "cosmic-scene", editable = "cosmic_scene" },
     { name = "hypothesis", specifier = ">=6.177" },
     { name = "mutmut", specifier = ">=3.10" },
@@ -158,6 +160,25 @@ requires-dist = [
     { name = "h5py", specifier = ">=3.12" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pyarrow", specifier = ">=18" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+]
+
+[[package]]
+name = "cosmic-planner"
+version = "0.1.0"
+source = { editable = "cosmic_planner" }
+dependencies = [
+    { name = "cosmic-core" },
+    { name = "cosmic-scene" },
+    { name = "numpy" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cosmic-core", editable = "cosmic_core" },
+    { name = "cosmic-scene", editable = "cosmic_scene" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 

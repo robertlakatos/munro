@@ -18,7 +18,10 @@ The carrier deck height of 0.40 m is a placeholder until the robot team provides
 
 | Name | Default | Meaning |
 | --- | --- | --- |
-| `scenario` | (required) | Scenario YAML file |
+| `scenario` | `""` | Scenario YAML file; required unless `plan` is given |
+| `plan` | `""` | `cosmic-plan` file to animate instead (T08): pods are carried, placed, measure and are collected |
+| `plan_measure_s` | `20.0` | Simulated measurement time per round of a plan |
+| `plan_time_scale` | `0.05` | Simulated seconds per second of carrier work in a plan |
 | `duration_s` | `-1` | Simulated duration: `-1` takes the scenario's value, `0` runs until stopped |
 | `real_time_factor` | `1.0` | Simulation seconds per wall-clock second |
 | `wait_for_topics` | `""` | Comma-separated topics that must have a publisher before the clock starts |

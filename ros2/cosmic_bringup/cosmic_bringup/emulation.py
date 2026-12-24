@@ -20,6 +20,7 @@ from launch_ros.actions import Node
 
 from cosmic_emulator.records import all_topics
 from cosmic_emulator.scenario import load_scenario
+from cosmic_planner.plan_io import read_plan
 
 EMULATOR_NODE = "cosmic_emulator"
 RECORDER_NODE = "rosbag2_recorder"
@@ -41,8 +42,12 @@ def _setup(context: LaunchContext) -> list[object]:
     if not Path(scenario).is_absolute():
         scenario = str(Path(get_package_share_directory("cosmic_pose_scripts")) / "scenarios" / scenario)
     record = _argument(context, "record").lower() in TRUE_VALUES
+    plan = _argument(context, "plan")
+    plan = _resolve(Path.cwd(), plan) if plan else ""
     capsule_ids = [part.strip() for part in _argument(context, "capsule_ids").split(",") if part.strip()]
-    if not capsule_ids:
+    if not capsule_ids and plan:
+        capsule_ids = list(read_plan(Path(plan)).capsules)
+    elif not capsule_ids:
         capsule_ids = sorted(load_scenario(Path(scenario)).capsules)
     # The clock starts once the emulator has loaded the scene (its publishers exist), listens to /clock,
     # and, when recording, the recorder subscribes to every pod topic: nothing at t = 0 is lost (Q37).
@@ -60,7 +65,7 @@ def _setup(context: LaunchContext) -> list[object]:
                 "scene": _resolve(root, _argument(context, "scene")),
                 "environment_file": _resolve(root, value) if (value := _argument(context, "environment_file")) else "",
                 "tables_root": _resolve(root, _argument(context, "tables_root")),
-                "capsule_ids": _argument(context, "capsule_ids"),
+                "capsule_ids": ",".join(capsule_ids),
                 "step_period_s": float(_argument(context, "step_period_s")),
             }
         ],
@@ -74,6 +79,9 @@ def _setup(context: LaunchContext) -> list[object]:
         parameters=[
             {
                 "scenario": scenario,
+                "plan": plan,
+                "plan_measure_s": float(_argument(context, "plan_measure_s")),
+                "plan_time_scale": float(_argument(context, "plan_time_scale")),
                 "duration_s": float(_argument(context, "duration_s")),
                 "real_time_factor": float(_argument(context, "real_time_factor")),
                 "wait_for_topics": ",".join(ready_topics),
@@ -113,7 +121,10 @@ def emulation_description(*, scene: str, scenario: str, duration_s: float = 0.0)
         "environment_file": ("", "environment file instead of the scene's, relative to munro_root"),
         "tables_root": (".", "base of relative table paths such as tables/..., relative to munro_root (Q30)"),
         "scenario": (scenario, "pose scenario: a file of cosmic_pose_scripts/scenarios or an absolute path"),
-        "capsule_ids": ("", "comma-separated subset of the pods (default: all of the environment file)"),
+        "plan": ("", "cosmic-plan file to animate instead of the scenario (T08)"),
+        "plan_measure_s": ("20.0", "simulated measurement time per round of a plan"),
+        "plan_time_scale": ("0.05", "simulated seconds per second of carrier work in a plan"),
+        "capsule_ids": ("", "comma-separated subset of the pods (default: those of the scenario or plan)"),
         "duration_s": (str(duration_s), "simulated duration in seconds; 0 runs until stopped"),
         "real_time_factor": ("1.0", "simulation seconds per wall-clock second"),
         "step_period_s": ("0.1", "emulator step in simulation seconds"),

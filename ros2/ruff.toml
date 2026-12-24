@@ -9,7 +9,8 @@ src = ["cosmic_emulator_node", "cosmic_pose_scripts", "cosmic_bringup"]
 
 [lint.isort]
 known-first-party = [
-    "cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_emulator_node", "cosmic_pose_scripts", "cosmic_bringup",
+    "cosmic_core", "cosmic_scene", "cosmic_emulator", "cosmic_planner", "cosmic_emulator_node", "cosmic_pose_scripts",
+    "cosmic_bringup",
 ]
 # cosmic_bringup/launch/ holds launch files, not the launch package.
 known-third-party = ["launch", "launch_ros"]

@@ -13,7 +13,7 @@ Project board: [Munro](https://github.com/users/robertlakatos/projects/1) · mil
 | T05 | Physics models: specification, Lean proofs and test vectors | [#5](https://github.com/robertlakatos/munro/issues/5) | Done | [#18](https://github.com/robertlakatos/munro/pull/18) |
 | T06 | Emulator core, CPU reference implementation | [#6](https://github.com/robertlakatos/munro/issues/6) | In review | [#19](https://github.com/robertlakatos/munro/pull/19) |
 | T07 | ROS 2 node, scripted poses, end-to-end without Isaac Sim | [#7](https://github.com/robertlakatos/munro/issues/7) | In review | [#20](https://github.com/robertlakatos/munro/pull/20) |
-| T08 | Deployment planner for k capsules | [#8](https://github.com/robertlakatos/munro/issues/8) | Todo | |
+| T08 | Deployment planner for k capsules | [#8](https://github.com/robertlakatos/munro/issues/8) | In review | [#21](https://github.com/robertlakatos/munro/pull/21) |
 | T09 | Fast backend (NVIDIA Warp) with equivalence tests | [#9](https://github.com/robertlakatos/munro/issues/9) | Todo | |
 | T10 | Reference data and validation (no Geant4) | [#10](https://github.com/robertlakatos/munro/issues/10) | Todo | |
 | T11 | Isaac Sim extension | [#11](https://github.com/robertlakatos/munro/issues/11) | Todo | |

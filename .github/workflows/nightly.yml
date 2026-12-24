@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   # Mutation testing of the discrete core (CLAUDE.md section 7: score >= 80 %).
-  # cosmic_planner (plan validator) joins the matrix in T08.
   mutation:
     name: mutation (${{ matrix.package }})
     runs-on: ubuntu-24.04
@@ -18,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [cosmic_core]
+        package: [cosmic_core, cosmic_planner]
     defaults:
       run:
         working-directory: python/${{ matrix.package }}
