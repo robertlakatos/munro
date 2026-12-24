@@ -1,0 +1,149 @@
+{
+  "configById": {
+    "3D!pods": {
+      "followTf": "map",
+      "followMode": "follow-pose",
+      "cameraState": {
+        "perspective": true,
+        "distance": 8.0,
+        "phi": 50.0,
+        "thetaOffset": 45.0,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0.5,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.05,
+        "far": 500
+      },
+      "topics": {
+        "/viewer/neutron_trail": {
+          "visible": true
+        }
+      },
+      "layers": {
+        "grid": {
+          "layerId": "foxglove.Grid",
+          "instanceId": "grid",
+          "visible": true,
+          "frameId": "map",
+          "size": 20,
+          "divisions": 20
+        }
+      },
+      "transforms": {},
+      "scene": {}
+    },
+    "Plot!muonrate": {
+      "title": "Muon coincidence rate [Hz]",
+      "paths": [
+        {
+          "value": "/c01/cosmic/housekeeping.muon_rate_hz",
+          "enabled": true,
+          "timestampMethod": "headerStamp",
+          "label": "c01"
+        },
+        {
+          "value": "/c02/cosmic/housekeeping.muon_rate_hz",
+          "enabled": true,
+          "timestampMethod": "headerStamp",
+          "label": "c02"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "isSynced": true,
+      "xAxisVal": "timestamp"
+    },
+    "Plot!neutronrate": {
+      "title": "Neutron pulse rate [Hz]",
+      "paths": [
+        {
+          "value": "/c01/cosmic/housekeeping.neutron_rate_hz",
+          "enabled": true,
+          "timestampMethod": "headerStamp",
+          "label": "c01"
+        },
+        {
+          "value": "/c02/cosmic/housekeeping.neutron_rate_hz",
+          "enabled": true,
+          "timestampMethod": "headerStamp",
+          "label": "c02"
+        }
+      ],
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "isSynced": true,
+      "xAxisVal": "timestamp"
+    },
+    "Image!c01": {
+      "imageMode": {
+        "imageTopic": "/viewer/c01/transmission"
+      }
+    },
+    "RawMessages!c01": {
+      "topicPath": "/viewer/c01/summary.data",
+      "diffEnabled": false,
+      "expansion": "all"
+    },
+    "Image!c02": {
+      "imageMode": {
+        "imageTopic": "/viewer/c02/transmission"
+      }
+    },
+    "RawMessages!c02": {
+      "topicPath": "/viewer/c02/summary.data",
+      "diffEnabled": false,
+      "expansion": "all"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "splitPercentage": 45,
+    "first": {
+      "direction": "column",
+      "splitPercentage": 55,
+      "first": "3D!pods",
+      "second": {
+        "direction": "column",
+        "first": "Plot!muonrate",
+        "second": "Plot!neutronrate"
+      }
+    },
+    "second": {
+      "direction": "column",
+      "splitPercentage": 70,
+      "first": {
+        "direction": "row",
+        "first": "Image!c01",
+        "second": "Image!c02"
+      },
+      "second": {
+        "direction": "row",
+        "first": "RawMessages!c01",
+        "second": "RawMessages!c02"
+      }
+    }
+  }
+}
