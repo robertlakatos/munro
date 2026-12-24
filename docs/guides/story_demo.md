@@ -20,9 +20,9 @@ uv sync
 uv run cosmic-live story
 ```
 
-- The **first start records** the mission with the emulator (about 245 h of real time). This takes roughly half an hour to an hour on a CPU; progress is printed. The recording is cached under `~/.cache/munro/story/<key>`; later starts replay it at once. A changed scene, table, setting or recorder version records again; `--rebuild` forces it.
+- The **first start records** the mission with the emulator (about 245 h of real time). Each pod runs in its own process, so this takes about five minutes on a CPU with five or more cores (about half an hour in one process); progress is printed. The recording is cached under `~/.cache/munro/story/<key>`; later starts replay it at once, without planning. A changed scene, table, setting, backend or planner or recorder version records again; `--rebuild` forces it.
 - Then the browser opens `http://localhost:8080`. Use `--no-browser` to open it yourself, `--port` to change the port, `--host 0.0.0.0` to watch from another machine on your network.
-- `--record-only` records and exits. `--measure-h`, `--park-stop-h` and `--time-acceleration` change the mission (and record again).
+- `--record-only` records and exits. `--measure-h`, `--park-stop-h` and `--time-acceleration` change the mission (and record again). `--workers N` limits the recording to N processes; the recording is the same for any N.
 
 ## The site
 

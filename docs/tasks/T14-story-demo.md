@@ -26,11 +26,11 @@
 6. `docs/guides/story_demo.md`: how to start it, what the views show, how to read the maps, known limits.
 
 ## Acceptance criteria
-- [ ] `uv run cosmic-live story` records on first use (tens of minutes on a CPU), then serves `http://localhost:8080` and opens the browser. Later starts replay the cached recording at once.
+- [ ] `uv run cosmic-live story` records on first use (about five minutes on a multi-core CPU: one process per pod), then serves `http://localhost:8080` and opens the browser. Later starts replay the cached recording at once.
 - [ ] The carrier never drives through a column or an abutment; every planned imaging position is measured for a whole round; all park stops are measured.
 - [ ] The full recording finds the deck void, the steel plate, the water pocket above the garage, the roof void under the bridge (stacked) and the roof void beside it at ≥ 3σ with the right sign. Defects below what ten days of muons can show (honeycombed concrete: its extra muons arrive too soft and scatter, QUESTIONS.md Q56) are shown as not found, honestly.
 - [ ] A stacked defect focuses in its own layer and smears in the other (unit test on synthetic counts).
-- [ ] Determinism: same inputs ⇒ identical recording (the cache key hashes the scene, the tables, the settings and the recorder code).
+- [ ] Determinism: same inputs ⇒ identical recording, whatever the number of processes (the cache key hashes the scene, the tables, the settings and the planner and recorder code).
 - [ ] The story modules import nothing from truth records; only `gold` reads the defects (test).
 - [ ] All CLAUDE.md §7 gates pass.
 
