@@ -12,14 +12,15 @@ Detector emulator core of Munro: (scene, capsule poses, time step) → raw detec
 | `cosmic_emulator.muon_source` | Exact joint rejection sampler of (θ, E) through a horizontal plane (section 2.4) |
 | `cosmic_emulator.geometry` | Ray queries: closed meshes and open shells, per-material path segments |
 | `cosmic_emulator.transport` | Opacity column, energy needed, energy at arrival, scattering width (section 3) |
-| `cosmic_emulator.detector` | Tracker bar geometry, path length per bar, geometric acceptance, threshold column |
+| `cosmic_emulator.detector` | Tracker bar geometry, path length per bar, geometric acceptance, threshold column, hit model |
+| `cosmic_emulator.backends` | `reference` (numpy) and `warp` (NVIDIA Warp kernels, CPU or CUDA) backends of the costly parts of a step (T09, `docs/guides/performance.md`) |
 | `cosmic_emulator.neutron_field` | Footprint-weighted soil moisture and expected neutron rate |
 | `cosmic_emulator.emulator` | `Emulator.step(stamp_ns, poses, object_poses=None)`: muons, neutrons, housekeeping for every capsule |
 | `cosmic_emulator.records` | Plain dataclasses mirroring `cosmic_sensor_msgs` (no ROS types) and the topic names |
 | `cosmic_emulator.poses` | Poses, trajectories, the pose CSV format |
 | `cosmic_emulator.output` | Parquet recording of a run (one row per message) |
 | `cosmic_emulator.loader` | Scene, environment file, tables and pod asset → `Emulator` |
-| `cosmic_emulator.cli` | `cosmic-emulate` |
+| `cosmic_emulator.cli` | `cosmic-emulate` (`--backend reference|warp --device auto|cpu|cuda --rng host|device`) |
 
 ## Tables
 

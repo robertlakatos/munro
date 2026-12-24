@@ -212,7 +212,7 @@ Add one entry per question. The user answers here or in the linked issue.
 - Options: (a) relative to the environment file first, then to a tables root (CLI `--tables-root`, default the working directory); the kernel table is built and version-checked, used by the fast backend (T09); (b) relative to the environment file only; (c) relative to the repository root only.
 - Recommendation: (a). The test scenes keep their environment files unchanged, and one `tables/` folder at the repository root serves every scene.
 - Temporary choice in code (marked `QUESTION(Q30)` in `python/cosmic_emulator/src/cosmic_emulator/loader.py`): (a). A missing or stale kernel table is logged as a warning by the reference backend.
-- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24). T09 does not interpolate the kernel table either (Q41).
 
 ## Q31 – Housekeeping values without a model: relative humidity and SiPM bias (T06, 2026-12-24)
 - Question: `DetectorHousekeeping` has `relative_humidity` and `sipm_bias_v`. The environment file gives absolute humidity and temperature, but converting them needs a saturation vapour pressure formula, and the WMO guide that defines one could not be read (its page did not render). The SiPM bias is a hardware value.
@@ -292,4 +292,22 @@ Add one entry per question. The user answers here or in the linked issue.
   - **Structure:** prims whose lowest point is above the pod height (0.825 m) are the structure to image. Other prims that reach into the pod's height range are obstacles, enlarged by their bounding boxes, a conservative test.
 - Recommendation: (a). No interface change is needed, and the parameters are explicit.
 - Temporary choice in code (marked `QUESTION(Q40)` in `cosmic_planner.coverage`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q41 – Warp backend: equivalence, the neutron kernel table and static checks of kernels (T09, 2026-12-24)
+- Question: T09 asks for "the same physics ... without changing results", with identical streams where possible and statistical equivalence elsewhere. It does not say:
+  - which parts move to Warp;
+  - whether the Warp backend interpolates the neutron kernel table (Q30 planned that);
+  - how kernels, which are Warp's language rather than Python, pass `mypy --strict` and the coverage gate.
+- Options:
+  - (a) the scope set out below;
+  - (b) the whole step on the device, with the neutron kernel table and the range tables in kernels: faster, but no identical stream;
+  - (c) keep kernels out of the repository until T11.
+- Option (a) in detail:
+  - **Kernels:** ray hits on a bounding-volume hierarchy over the reference's triangle chunks, bar crossings, muon sampling and hit generation, all in float64 with the reference's formulas.
+  - **Random numbers:** `rng=host` (default) draws them from the reference streams, so the stream is identical; `rng=device` draws them in kernels and is statistically equivalent.
+  - **Neutron model:** stays the reference evaluation for every backend, cached per pose, instead of interpolating the kernel table, so `rng=host` keeps the identical stream.
+  - **Static checks:** the kernel module has a mypy override (`ignore_errors`), and kernel bodies are excluded from coverage. Both are checked by the equivalence tests; the host-side backend stays strict and covered.
+- Recommendation: (a). It meets "without changing results" literally where it can, and it keeps the kernels shareable with T11.
+- Temporary choice in code (marked `QUESTION(Q41)` in `python/pyproject.toml`): (a).
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
