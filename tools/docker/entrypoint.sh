@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Source ROS 2 Jazzy and the Munro workspace, then run the command (default: the static-pods demo).
+# Source ROS 2 Jazzy and the Munro workspace, then run the command (default: the viewer demo, T12).
 set -e
 source /opt/ros/jazzy/setup.bash
 source /munro/install/setup.bash

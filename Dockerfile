@@ -1,4 +1,4 @@
-# Munro emulator without Isaac Sim (T07): ROS 2 Jazzy, the pure Python packages in a virtual environment
+# Munro emulator without Isaac Sim (T07, viewer demo T12): ROS 2 Jazzy, the pure Python packages in a virtual environment
 # with system site packages, the emulator tables and the colcon workspace.
 # See docs/guides/run-without-isaac-sim.md.
 FROM ros:jazzy
@@ -29,5 +29,7 @@ COPY scenes/ scenes/
 RUN source /opt/ros/jazzy/setup.bash && colcon build --base-paths ros2 && rm -rf build log
 
 WORKDIR /bags
+# foxglove_bridge of the viewer demo (docs/guides/viewer.md).
+EXPOSE 8765
 ENTRYPOINT ["/munro/tools/docker/entrypoint.sh"]
-CMD ["ros2", "launch", "cosmic_bringup", "emulate_static_pods.launch.py", "record:=true", "duration_s:=60"]
+CMD ["ros2", "launch", "cosmic_bringup", "demo.launch.py"]

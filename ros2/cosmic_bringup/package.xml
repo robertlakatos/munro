@@ -5,7 +5,8 @@
   <version>0.1.0</version>
   <description>
     Launch files of the Munro emulator without Isaac Sim: scripted poses, the emulator node and an
-    optional rosbag2 (MCAP) recording; launch tests of the end-to-end run (T07).
+    optional rosbag2 (MCAP) recording, the viewer and foxglove_bridge (T12); launch tests of the end-to-end
+    run (T07).
   </description>
   <maintainer email="maintainer@example.com">TBD</maintainer>
   <license>TBD</license>
@@ -17,6 +18,8 @@
   <exec_depend>rosbag2_storage_mcap</exec_depend>
   <exec_depend>cosmic_emulator_node</exec_depend>
   <exec_depend>cosmic_pose_scripts</exec_depend>
+  <exec_depend>cosmic_viewer</exec_depend>
+  <exec_depend>foxglove_bridge</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
   <test_depend>rosbag2_py</test_depend>
