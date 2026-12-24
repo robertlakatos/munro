@@ -18,7 +18,7 @@ from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from cosmic_emulator.records import HOUSEKEEPING, topic
+from cosmic_emulator.records import all_topics
 from cosmic_emulator.scenario import load_scenario
 
 EMULATOR_NODE = "cosmic_emulator"
@@ -44,8 +44,9 @@ def _setup(context: LaunchContext) -> list[object]:
     capsule_ids = [part.strip() for part in _argument(context, "capsule_ids").split(",") if part.strip()]
     if not capsule_ids:
         capsule_ids = sorted(load_scenario(Path(scenario)).capsules)
-    # The emulator creates its publishers after loading the scene: the clock starts once they exist.
-    ready_topics = [topic(capsule_id, HOUSEKEEPING) for capsule_id in capsule_ids]
+    # The clock starts once the emulator has loaded the scene (its publishers exist), listens to /clock,
+    # and, when recording, the recorder subscribes to every pod topic: nothing at t = 0 is lost (Q37).
+    ready_topics = all_topics(capsule_ids)
     log_level = _argument(context, "log_level")
     emulator = Node(
         package="cosmic_emulator_node",
@@ -76,7 +77,8 @@ def _setup(context: LaunchContext) -> list[object]:
                 "duration_s": float(_argument(context, "duration_s")),
                 "real_time_factor": float(_argument(context, "real_time_factor")),
                 "wait_for_topics": ",".join(ready_topics),
-                "wait_for_nodes": RECORDER_NODE if record else "",
+                "wait_for_nodes": EMULATOR_NODE,
+                "wait_for_subscribers": RECORDER_NODE if record else "",
                 "start_delay_s": float(_argument(context, "start_delay_s")),
                 "linger_s": float(_argument(context, "linger_s")),
             }
@@ -94,7 +96,9 @@ def _setup(context: LaunchContext) -> list[object]:
         ),
     ]
     if record:
-        command = ["ros2", "bag", "record", "--storage", "mcap", "--all", "--use-sim-time"]
+        # Not --use-sim-time: with it rosbag2 subscribes only after the first non-zero /clock and loses the
+        # first messages. Headers carry simulation time; the bag's log time is the wall-clock receive time.
+        command = ["ros2", "bag", "record", "--storage", "mcap", "--all"]
         if bag := _argument(context, "bag"):
             command += ["--output", _resolve(Path.cwd(), bag)]
         actions.append(ExecuteProcess(cmd=command, output="screen", sigterm_timeout="10", sigkill_timeout="10"))

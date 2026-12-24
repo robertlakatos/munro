@@ -258,11 +258,11 @@ Add one entry per question. The user answers here or in the linked issue.
 
 ## Q37 – What "reproducible bag" means (T07, 2026-12-24)
 - Question: the T07 acceptance criterion asks for a reproducible recorded bag. A rosbag2 file holds receive timestamps and the interleaving of topics, and neither is deterministic. The IMU topic is best effort (spec §5), so the recorder may drop a sample.
-- Options: (a) reproducible = every reliable pod topic carries byte-identical serialized messages in the same order; the best-effort IMU topic is compared by content (≥ 95 % common messages); (b) a byte-identical bag file (not achievable with rosbag2); (c) compare message counts only.
+- Options: (a) reproducible = every reliable pod topic carries identical messages in the same order, compared field by field after deserialization (the CDR serializer leaves its alignment padding bytes uninitialized, so the serialized bytes of equal messages can differ); the best-effort IMU topic is compared by content (≥ 95 % common messages); (b) a byte-identical bag file (not achievable with rosbag2); (c) compare message counts only.
 - Recommendation: (a). The emulator side is made deterministic in three ways:
   - work runs on fixed grids of simulation time;
   - poses come from `/tf` at exactly those times;
-  - the clock starts only after the emulator's publishers and the recorder are ready.
+  - the clock starts only after three things are true: the emulator's publishers exist, the emulator subscribes to `/clock`, and the recorder subscribes to every pod topic. The recorder runs without `--use-sim-time`, because with it rosbag2 subscribes only after the first non-zero `/clock`.
 - Temporary choice in code: (a) (`cosmic_bringup/test/test_emulation_launch.py`).
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
 

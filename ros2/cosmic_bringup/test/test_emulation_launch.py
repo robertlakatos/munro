@@ -106,17 +106,31 @@ def run(bag: Path, *, list_topics: bool) -> tuple[str, list[str] | None]:
     return output, topics
 
 
-def read_bag(path: Path) -> tuple[dict[str, str], dict[str, list[bytes]]]:
+def read_bag(path: Path) -> tuple[dict[str, str], dict[str, list[bytes]], dict[str, list[int]]]:
+    """Topic types, serialized messages and receive times (ns) per topic, in recording order."""
     import rosbag2_py  # noqa: PLC0415
 
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=str(path), storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
     types = {entry.name: entry.type for entry in reader.get_all_topics_and_types()}
     messages: dict[str, list[bytes]] = defaultdict(list)
+    received: dict[str, list[int]] = defaultdict(list)
     while reader.has_next():
-        topic, data, _ = reader.read_next()
+        topic, data, time_ns = reader.read_next()
         messages[topic].append(bytes(data))
-    return types, messages
+        received[topic].append(int(time_ns))
+    return types, messages, received
+
+
+def stamps_s(decoded: list[Any]) -> list[float]:
+    return [message.header.stamp.sec + message.header.stamp.nanosec * 1e-9 for message in decoded]
+
+
+def canonical(type_name: str, data: list[bytes]) -> list[str]:
+    """Field-by-field text of each message: exact floats (``repr``), NaN-safe, padding bytes ignored."""
+    from rosidl_runtime_py.convert import message_to_ordereddict  # noqa: PLC0415
+
+    return [repr(message_to_ordereddict(message)) for message in decode(type_name, data)]
 
 
 def decode(type_name: str, data: list[bytes]) -> list[Any]:
@@ -134,7 +148,8 @@ def runs(tmp_path_factory: pytest.TempPathFactory) -> list[tuple[dict[str, str],
     for index in range(2):
         bag = tmp_path_factory.mktemp("bags") / f"run_{index}"
         _, topics = run(bag, list_topics=index == 0)
-        types, messages = read_bag(bag)
+        types, messages, received = read_bag(bag)
+        print(f"run {index}: first receive times (ns) " + str({t: r[:3] for t, r in sorted(received.items())}))
         results.append((types, messages, topics or []))
     return results
 
@@ -194,21 +209,23 @@ def test_message_counts(runs: list[Any]) -> None:
         stamps = [event.header.stamp.sec * 1_000_000_000 + event.header.stamp.nanosec for event in events]
         assert stamps == sorted(stamps)
         assert len(messages[prefix + "sim/truth/muon"]) >= len(events)
-        assert len(messages[prefix + "housekeeping"]) == seconds
-        assert len(messages[prefix + "sim/truth/neutron"]) == seconds
+        for suffix in ("housekeeping", "sim/truth/neutron"):
+            stamps = stamps_s(decode(types[prefix + suffix], messages[prefix + suffix]))
+            assert stamps == [float(second) for second in range(seconds)], (prefix + suffix, stamps)
         assert len(messages[prefix + "neutron/pulses"]) > 0
         assert len(messages[prefix + "imu"]) >= IMU_MIN_FRACTION * (DURATION_S * IMU_RATE_HZ + 1)
 
 
 # QUESTION(Q37): reproducible means identical message streams per topic, not an identical bag file.
 def test_recording_is_reproducible(runs: list[Any]) -> None:
-    """Same seed, scene and scenario: every reliable pod topic carries byte-identical messages."""
-    (_, first, _), (_, second, _) = runs
+    """Same seed, scene and scenario: every reliable pod topic carries identical messages in the same order."""
+    (types, first, _), (_, second, _) = runs
     for topic in expected_topics():
         if topic.endswith("/imu"):
             continue  # best effort: completeness is not guaranteed; checked in content below
-        assert first[topic] == second[topic], f"{topic}: {len(first[topic])} vs {len(second[topic])} messages"
+        assert len(first[topic]) == len(second[topic]), topic
+        assert canonical(types[topic], first[topic]) == canonical(types[topic], second[topic]), topic
     for capsule_id in CAPSULES:
         topic = f"/{capsule_id}/cosmic/imu"
-        common = set(first[topic]) & set(second[topic])
+        common = set(canonical(types[topic], first[topic])) & set(canonical(types[topic], second[topic]))
         assert len(common) >= IMU_MIN_FRACTION * len(first[topic])

@@ -23,6 +23,7 @@ The carrier deck height of 0.40 m is a placeholder until the robot team provides
 | `real_time_factor` | `1.0` | Simulation seconds per wall-clock second |
 | `wait_for_topics` | `""` | Comma-separated topics that must have a publisher before the clock starts |
 | `wait_for_nodes` | `""` | Comma-separated nodes that must subscribe to `/clock` before the clock starts |
+| `wait_for_subscribers` | `""` | Comma-separated nodes (a recorder) that must subscribe to every `wait_for_topics` topic before the clock starts |
 | `start_delay_s` | `1.0` | Extra wall-clock wait after everything is ready |
 | `linger_s` | `2.0` | Wall-clock wait after the end before the node exits |
 

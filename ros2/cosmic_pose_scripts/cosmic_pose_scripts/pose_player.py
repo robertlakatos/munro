@@ -7,7 +7,8 @@ simulation time itself. Its phases are:
    and a recorder see the run from simulation time 0:
    - until every topic in ``wait_for_topics`` has a publisher (the emulator creates its publishers only
      after loading the scene, which can take seconds);
-   - until every node in ``wait_for_nodes`` subscribes to ``/clock`` (for example the recorder);
+   - until every node in ``wait_for_nodes`` subscribes to ``/clock`` (the emulator);
+   - until every node in ``wait_for_subscribers`` subscribes to every ``wait_for_topics`` topic (a recorder);
    - then a further ``start_delay_s`` of wall time.
 2. **Running:** every ``clock_period_s / real_time_factor`` of wall time it advances simulation time by
    ``clock_period_s``. It publishes the dynamic pods on ``/tf`` with that stamp, then ``/clock``.
@@ -77,6 +78,7 @@ class PosePlayer(Node):
             raise ValueError("real_time_factor must be > 0")
         self.wait_for_nodes = _names(str(self.declare_parameter("wait_for_nodes", "").value))
         self.wait_for_topics = _names(str(self.declare_parameter("wait_for_topics", "").value))
+        self.wait_for_subscribers = _names(str(self.declare_parameter("wait_for_subscribers", "").value))
         self.start_delay_ns = s_to_ns(float(self.declare_parameter("start_delay_s", 1.0).value))
         self.linger_ns = s_to_ns(float(self.declare_parameter("linger_s", 2.0).value))
 
@@ -113,9 +115,11 @@ class PosePlayer(Node):
     def _ready(self) -> bool:
         present = {info.node_name for info in self.get_subscriptions_info_by_topic("/clock")}
         missing = [f"node {name} on /clock" for name in sorted(self.wait_for_nodes - present)]
-        missing += [
-            f"publisher of {topic}" for topic in sorted(self.wait_for_topics) if not self.count_publishers(topic)
-        ]
+        for topic in sorted(self.wait_for_topics):
+            if not self.count_publishers(topic):
+                missing.append(f"publisher of {topic}")
+            subscribers = {info.node_name for info in self.get_subscriptions_info_by_topic(topic)}
+            missing += [f"node {name} on {topic}" for name in sorted(self.wait_for_subscribers - subscribers)]
         if missing and self._wall_ns() - self._last_wait_log_ns > s_to_ns(WAIT_LOG_PERIOD_S):
             self.get_logger().info(f"waiting for {', '.join(missing)}")
             self._last_wait_log_ns = self._wall_ns()
