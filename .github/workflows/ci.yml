@@ -293,13 +293,16 @@ jobs:
       - name: Build the image
         run: docker compose build demo
 
-      - name: Run a 10 s demo and check the bag
+      # The viewer demo (T12) for 10 s of simulation time, recorded: raw topics and viewer outputs.
+      - name: Run a 10 s viewer demo and check the bag
         run: |
           mkdir -p bags
-          timeout 900 docker compose run --rm demo ros2 launch cosmic_bringup emulate_static_pods.launch.py \
+          timeout 900 docker compose run --rm demo ros2 launch cosmic_bringup demo.launch.py \
             record:=true duration_s:=10 bag:=/bags/demo
           docker compose run --rm demo ros2 bag info /bags/demo | tee "$RUNNER_TEMP/bag-info.txt"
-          grep -q "/c01/cosmic/muon/events" "$RUNNER_TEMP/bag-info.txt"
+          for topic in /c01/cosmic/muon/events /viewer/c01/transmission /viewer/c02/summary /viewer/neutron_trail; do
+            grep -q "$topic" "$RUNNER_TEMP/bag-info.txt" || { echo "missing $topic in the bag"; exit 1; }
+          done
 
       # Keep the downloaded PDG files for the cache of the next run.
       - name: Copy the PDG files out of the image

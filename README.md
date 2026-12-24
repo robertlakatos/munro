@@ -18,6 +18,9 @@ Simulation and onboard software for a robot system that uses natural cosmic rays
 | Python core (channel map, frames, seeds, environment file) | [python/cosmic_core](python/cosmic_core) |
 | Scene tools, pod asset generator, scene validator | [python/cosmic_scene](python/cosmic_scene) |
 | Test scenes | [scenes](scenes) |
+| Onboard-style analysis (muon telescope, heat maps) | [python/cosmic_analysis](python/cosmic_analysis) |
+| Viewer node and Foxglove layout | [ros2/cosmic_viewer](ros2/cosmic_viewer) |
+| Guides: demo (`docker compose up demo`), viewer, Isaac Sim quick-start | [docs/guides](docs/guides) |
 | 3D assets (USD, GLB, STL) | [assets/cosmic_v0](assets/cosmic_v0) |
 
 ## Working on a task

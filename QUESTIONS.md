@@ -373,3 +373,39 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). Option (b) would be invented physics (CLAUDE.md §5 rule 5).
 - Temporary choice: (a), in the report section "Effect of people near a pod".
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q48 – T12 parts that depend on T11 or on the user (T12, 2026-12-24)
+- Question: T12 asks for the quick-start path (a) with the Isaac Sim extension, an Isaac Sim smoke test with a screenshot, spec 1.0 and the release v1.0.0. The user chose the order T12 → T13 → human validation → T11 (Isaac Sim last). The extension does not exist before T11, and Isaac Sim is not installed here.
+- Options: (a) deliver now what does not depend on T11: the viewer, the Docker demo, the quick-start path (b) and the regenerated validation report. Defer path (a), the smoke test, spec 1.0 and the release until after T11. (b) Hold T12 open until T11 is done.
+- Recommendation: (a). Spec 1.0 freezes the interfaces (CLAUDE.md §5 rule 7: spec update, version bump, ADR, user approval) and should follow the human validation and the Isaac Sim test, not precede them. A v1.0.0 tag without them would claim more than has been tested.
+- Temporary choice: (a). `docs/guides/isaac_sim_quickstart.md` has path (b) and marks path (a) as coming with T11. The T12 issue stays referenced by the PR; the deferred items are listed in `docs/STATUS.md`.
+- Answer: (a), following the user's order of 2026-12-24 (T12, T13, human validation, then T11).
+
+## Q49 – Topics of the viewer (T12, 2026-12-24)
+- Question: the viewer publishes derived data (heat maps, summaries, the neutron trail). The frozen namespace `/<capsule_id>/cosmic/*` is the detector contract (spec section 5), and the spec names no viewer topics.
+- Options: (a) a separate namespace `/viewer/<capsule_id>/…` and `/viewer/neutron_trail`, outside the contract; (b) `/<capsule_id>/cosmic/viewer/*`, which would extend the frozen namespace (spec change, ADR); (c) no topics: render only inside Foxglove (user scripts).
+- Recommendation: (a). It leaves the contract untouched, and the outputs can be recorded and tested. Foxglove user scripts (c) would put the analysis in TypeScript outside the tested Python core.
+- Temporary choice: (a). QoS reliable, keep last 1, transient local: a client that connects late gets the latest state at once.
+- Answer: (a), decided by the agent (T12).
+
+## Q50 – Approximations of the viewer's muon telescope (T12, 2026-12-24)
+- Question: the transmission heat map divides the observed counts per pixel offset by an open-sky expectation (`python/cosmic_analysis/telescope.py`). How exact must that expectation be?
+- Approximations made:
+  1. The two layers of a plane are taken at their mean height (0.30 m between planes 2 and 0).
+  2. Multiple scattering, bar thresholds and the efficiency of the middle plane are ignored.
+  3. The pod stands upright: its tilt is not applied.
+  4. The flux is the model of the environment file (`docs/physics_models.md` §2.1) above the energy needed to reach the bottom plane (§3.2).
+  5. The pod pose comes from the latest `/tf` at each housekeeping message and every viewer refresh, not at each event's stamp.
+  6. The exposure is counted between housekeeping messages (1 Hz of simulation time), so a restart at a new position may misattribute up to one housekeeping period.
+- Check: against the emulator under open sky (`test_telescope.py`, 4000 s exposure), the total counted/expected is within ±3 % (measured −0.7 %). The per-cell pulls are statistical (χ² per cell within 0.6–1.6).
+- Options: (a) accept for the viewer, which shows a relative picture; (b) model the layers, the thresholds and the tilt now.
+- Recommendation: (a). A void shows as a relative excess between neighbouring cells, and the approximations change the expectation smoothly. The quantitative imaging reconstruction (T13 and later) can refine it.
+- Temporary choice: (a).
+- Answer: (a), decided by the agent (T12).
+
+## Q51 – A new pure package `cosmic_analysis` (T12, 2026-12-24)
+- Question: the viewer's analysis (pixel offsets, the expectation, per-pod sessions, heat maps) needs a home. CLAUDE.md §4 lists four pure packages; the physics must stay out of the ROS wrappers (§3).
+- Options: (a) a fifth pure package `python/cosmic_analysis`: onboard-style analysis of raw records, no ROS, no truth; (b) put it into `cosmic_emulator`; (c) put it into `ros2/cosmic_viewer`.
+- Recommendation: (a). The analysis is what onboard software will do with real data, so it must not sit in the emulator (b). In the ROS package (c) it would escape the plain-pytest gates. The package reads the environment file and the threshold table (model inputs), never truth topics or emulator internals. It reaches the 90 % coverage gate (100 %).
+- Temporary choice: (a), in the uv workspace, the ROS virtual environment (`tools/setup_ros_venv.sh`), mypy and the coverage gate.
+- Answer: (a), decided by the agent (T12); CLAUDE.md §4 can list it when the user next edits the brief.

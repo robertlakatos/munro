@@ -1,4 +1,5 @@
-# docker compose run --rm demo                 # 60 s of the static-pods demo, bag written to ./bags
+# docker compose up demo                        # viewer demo; open Foxglove on ws://localhost:8765 (docs/guides/viewer.md)
+# docker compose run --rm demo ros2 launch cosmic_bringup emulate_static_pods.launch.py record:=true duration_s:=60
 # docker compose run --rm demo ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true
 services:
   demo:
@@ -6,4 +7,6 @@ services:
     image: munro-emulator:dev
     volumes:
       - ./bags:/bags
+    ports:
+      - "8765:8765"
     shm_size: 512m

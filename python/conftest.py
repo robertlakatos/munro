@@ -15,10 +15,12 @@ from hypothesis import HealthCheck, settings
 # test module after its path ("cosmic_core.tests.test_x") and, if "cosmic_core" is not imported
 # yet, binds that name to the project directory python/cosmic_core/ as a namespace package, which
 # hides the installed package. Importing the packages here first keeps them in sys.modules.
+import cosmic_analysis  # noqa: F401
 import cosmic_core  # noqa: F401
 import cosmic_emulator  # noqa: F401
 import cosmic_planner  # noqa: F401
 import cosmic_scene  # noqa: F401
+from cosmic_emulator import pdg, tables
 
 #: CLAUDE.md section 7: the ci profile runs at least 200 examples per property, reproducibly.
 CI_EXAMPLES = 200
@@ -62,3 +64,36 @@ def load_vector() -> Callable[[str], Any]:
         return json.loads((REPO_ROOT / "tests" / "vectors" / name).read_text(encoding="utf-8"))
 
     return load
+
+
+# --- emulator tables (T06), shared by cosmic_emulator and cosmic_analysis -----------------------------------
+#: Set in CI: a missing PDG table is then an error instead of a skip.
+REQUIRE_TABLES = os.environ.get("MUNRO_REQUIRE_TABLES") == "1"
+PDG_CACHE = Path(os.environ.get("MUNRO_PDG_CACHE", Path.home() / ".cache" / "munro" / "pdg" / pdg.PDG_EDITION))
+
+
+@pytest.fixture(scope="session")
+def pdg_cache() -> Path:
+    """Return the PDG cache, downloading the tables if needed (skips offline unless required)."""
+    try:
+        for material_id in pdg.MATERIAL_FILES:
+            pdg.verified_path(material_id, PDG_CACHE, fetch=True)
+    except (OSError, pdg.PdgTableError) as error:
+        if REQUIRE_TABLES:
+            raise
+        pytest.skip(f"PDG muon tables unavailable: {error}")
+    return PDG_CACHE
+
+
+@pytest.fixture(scope="session")
+def tables_dir(pdg_cache: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Build every table into a session directory laid out like the repository (``tables/*.h5``)."""
+    root = tmp_path_factory.mktemp("tables_root")
+    tables.build_all(root / "tables", pdg_cache, fetch=False)
+    return root
+
+
+@pytest.fixture(scope="session")
+def threshold_tables(tables_dir: Path) -> tables.EnergyThresholdTables:
+    """Return the energy-threshold tables."""
+    return tables.read_energy_threshold_tables(tables_dir / "tables" / tables.ENERGY_THRESHOLD_FILE)

@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cosmic_viewer</name>
+  <version>0.1.0</version>
+  <description>
+    Viewer of the Munro detector data (T12): an rclpy node that turns the raw topics of every pod into a
+    muon transmission heat map per pod position, a summary and a neutron rate trail, and a Foxglove layout
+    that shows them with the rates and the pod frames. The analysis lives in python/cosmic_analysis.
+  </description>
+  <maintainer email="maintainer@example.com">TBD</maintainer>
+  <license>TBD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>cosmic_sensor_msgs</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

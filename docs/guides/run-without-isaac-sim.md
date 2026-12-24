@@ -60,7 +60,8 @@ Inspect the topics with `ros2 topic list`, `ros2 topic echo /c01/cosmic/housekee
 
 ```bash
 docker compose build demo
-docker compose run --rm demo                                     # 60 s static-pods demo, bag in ./bags
+docker compose up demo                                           # viewer demo on ws://localhost:8765 (viewer.md)
+docker compose run --rm demo ros2 launch cosmic_bringup emulate_static_pods.launch.py record:=true duration_s:=60
 docker compose run --rm demo ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true
 ```
 
@@ -75,4 +76,4 @@ ros2 run cosmic_emulator_node cosmic_emulator_node --ros-args -p use_sim_time:=t
     -p scene:=$MUNRO_ROOT/scenes/slab_void/scene.usda -p tables_root:=$MUNRO_ROOT
 ```
 
-The Isaac Sim extension (T11) is the alternative that runs the same core inside the simulator.
+`isaac_sim_quickstart.md` gives the Isaac Sim side step by step (clock and TF graphs, frame names). The Isaac Sim extension (T11) is the alternative that runs the same core inside the simulator. To watch the data, see `viewer.md`.

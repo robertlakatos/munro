@@ -27,6 +27,9 @@ import pytest
 DURATION_S = 30.0
 SCENARIO = "carry_and_place.yaml"
 CAPSULES = ("c01", "c02")
+#: Wall-clock wait after the scenario ends: the emulator may lag behind the clock on a slow CI runner, and
+#: the run shuts down after this wait (a CI run once lost the last 1.4 s of simulation time with 8 s).
+LINGER_S = 20.0
 #: Wall-clock allowance for start-up (scene and tables), lingering and shutdown, on top of the run.
 OVERHEAD_S = 120.0
 TOPIC_LIST_TIMEOUT_S = 60.0
@@ -74,7 +77,7 @@ def run(bag: Path, *, list_topics: bool) -> tuple[str, list[str] | None]:
         f"duration_s:={DURATION_S}",
         "record:=true",
         f"bag:={bag}",
-        "linger_s:=8.0",
+        f"linger_s:={LINGER_S}",
         "log_level:=warn",
     ]
     process = subprocess.Popen(  # noqa: S603 - fixed command

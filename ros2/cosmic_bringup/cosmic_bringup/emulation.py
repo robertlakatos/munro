@@ -23,6 +23,7 @@ from cosmic_emulator.scenario import load_scenario
 from cosmic_planner.plan_io import read_plan
 
 EMULATOR_NODE = "cosmic_emulator"
+VIEWER_NODE = "cosmic_viewer"
 RECORDER_NODE = "rosbag2_recorder"
 TRUE_VALUES = frozenset({"true", "1", "yes"})
 
@@ -53,6 +54,9 @@ def _setup(context: LaunchContext) -> list[object]:
     # and, when recording, the recorder subscribes to every pod topic: nothing at t = 0 is lost (Q37).
     ready_topics = all_topics(capsule_ids)
     log_level = _argument(context, "log_level")
+    viewer = _argument(context, "viewer").lower() in TRUE_VALUES
+    foxglove = _argument(context, "foxglove").lower() in TRUE_VALUES
+    environment_file = _resolve(root, value) if (value := _argument(context, "environment_file")) else ""
     emulator = Node(
         package="cosmic_emulator_node",
         executable="cosmic_emulator_node",
@@ -63,7 +67,7 @@ def _setup(context: LaunchContext) -> list[object]:
             {
                 "use_sim_time": True,
                 "scene": _resolve(root, _argument(context, "scene")),
-                "environment_file": _resolve(root, value) if (value := _argument(context, "environment_file")) else "",
+                "environment_file": environment_file,
                 "tables_root": _resolve(root, _argument(context, "tables_root")),
                 "capsule_ids": ",".join(capsule_ids),
                 "step_period_s": float(_argument(context, "step_period_s")),
@@ -88,7 +92,8 @@ def _setup(context: LaunchContext) -> list[object]:
                 "duration_s": float(_argument(context, "duration_s")),
                 "real_time_factor": float(_argument(context, "real_time_factor")),
                 "wait_for_topics": ",".join(ready_topics),
-                "wait_for_nodes": EMULATOR_NODE,
+                # The viewer subscribes to /clock too (use_sim_time): it misses nothing at t = 0.
+                "wait_for_nodes": ",".join([EMULATOR_NODE, VIEWER_NODE] if viewer else [EMULATOR_NODE]),
                 "wait_for_subscribers": RECORDER_NODE if record else "",
                 "start_delay_s": float(_argument(context, "start_delay_s")),
                 "linger_s": float(_argument(context, "linger_s")),
@@ -106,6 +111,42 @@ def _setup(context: LaunchContext) -> list[object]:
             OnProcessExit(target_action=emulator, on_exit=[EmitEvent(event=Shutdown(reason="emulator exited"))])
         ),
     ]
+    if viewer:
+        viewer_node = Node(
+            package="cosmic_viewer",
+            executable="cosmic_viewer",
+            name=VIEWER_NODE,
+            output="screen",
+            arguments=["--ros-args", "--log-level", log_level],
+            parameters=[
+                {
+                    "use_sim_time": True,
+                    "scene": _resolve(root, _argument(context, "scene")),
+                    "environment_file": environment_file,
+                    "tables_root": _resolve(root, _argument(context, "tables_root")),
+                    "capsule_ids": ",".join(capsule_ids),
+                }
+            ],
+        )
+        # The player waits for the viewer on /clock: without it the run would never start.
+        actions += [
+            viewer_node,
+            RegisterEventHandler(
+                OnProcessExit(target_action=viewer_node, on_exit=[EmitEvent(event=Shutdown(reason="viewer exited"))])
+            ),
+        ]
+    if foxglove:
+        # Foxglove connects to ws://<host>:<foxglove_port> (docs/guides/viewer.md).
+        actions.append(
+            Node(
+                package="foxglove_bridge",
+                executable="foxglove_bridge",
+                name="foxglove_bridge",
+                output="screen",
+                arguments=["--ros-args", "--log-level", log_level],
+                parameters=[{"use_sim_time": True, "port": int(_argument(context, "foxglove_port"))}],
+            )
+        )
     if record:
         # Not --use-sim-time: with it rosbag2 subscribes only after the first non-zero /clock and loses the
         # first messages. Headers carry simulation time; the bag's log time is the wall-clock receive time.
@@ -116,7 +157,9 @@ def _setup(context: LaunchContext) -> list[object]:
     return actions
 
 
-def emulation_description(*, scene: str, scenario: str, duration_s: float = 0.0) -> LaunchDescription:
+def emulation_description(
+    *, scene: str, scenario: str, duration_s: float = 0.0, viewer: bool = False, foxglove: bool = False
+) -> LaunchDescription:
     """Return the launch description with the given defaults."""
     defaults = {
         "munro_root": ("", "repository root (default: $MUNRO_ROOT, else the current directory)"),
@@ -136,6 +179,9 @@ def emulation_description(*, scene: str, scenario: str, duration_s: float = 0.0)
         "warp_rng": ("host", "random numbers of the warp backend: host (reference stream) or device"),
         "start_delay_s": ("1.0", "wall-clock wait after all subscribers are ready"),
         "linger_s": ("3.0", "wall-clock wait after the scenario ends, before shutdown"),
+        "viewer": (str(viewer).lower(), "run cosmic_viewer: heat maps, summaries and the neutron trail (T12)"),
+        "foxglove": (str(foxglove).lower(), "run foxglove_bridge for the Foxglove app"),
+        "foxglove_port": ("8765", "WebSocket port of foxglove_bridge"),
         "record": ("false", "record every topic with rosbag2 (MCAP)"),
         "bag": ("", "bag directory (default: rosbag2_<date> in the current directory)"),
         "log_level": ("info", "ROS log level of the nodes"),

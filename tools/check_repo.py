@@ -64,6 +64,7 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "python/cosmic_scene/pyproject.toml",
     "python/cosmic_emulator/pyproject.toml",
     "python/cosmic_planner/pyproject.toml",
+    "python/cosmic_analysis/pyproject.toml",
     "tools/build_tables.py",
     "assets/cosmic_v0/cosmic_pod_v0.usda",
     "scenes/README.md",
@@ -78,6 +79,10 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "tools/make_golden.py",
     "tools/validation_report.py",
     "docs/validation/report.md",
+    "ros2/cosmic_viewer/package.xml",
+    "ros2/cosmic_viewer/layouts/munro_demo.json",
+    "docs/guides/viewer.md",
+    "docs/guides/isaac_sim_quickstart.md",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus
