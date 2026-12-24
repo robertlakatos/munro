@@ -19,7 +19,7 @@ requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 # Nightly mutation testing (CLAUDE.md section 7, threshold 80 %); run from this directory:
-# mutmut finds the source in src/. The plan validator follows in cosmic_planner (T08).
+# mutmut finds the source in src/. The plan validator is mutated in cosmic_planner (T08).
 [tool.mutmut]
 source_paths = [
     "src/cosmic_core/channels.py",

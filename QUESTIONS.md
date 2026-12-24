@@ -273,3 +273,23 @@ Add one entry per question. The user answers here or in the linked issue.
 - Recommendation: (a). The frames come from the single source that the emulator already uses, and the parameter lets T11 turn it off if Isaac Sim publishes them.
 - Temporary choice in code: (a).
 - Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q39 – Carrier model and planning defaults of `cosmic-plan` (T08, 2026-12-24)
+- Question: the carrier is owned by the robot team. Its capacity, speed and handling times are unknown, as are the survey's measurement time per position and the move time used in the capsule formula. T08 needs values to plan with.
+- Options:
+  - (a) the carrier carries one pod at a time and drives straight lines; obstacles are left to the robot's navigation. Placeholders, flagged `needs_measurement` in the plan file: 0.5 m/s, 60 s per pick, 60 s per place. Planning defaults: 24 h measurement per position, 600 s move per position, coverage fold v = 2, 0.5 m candidate grid, 0.25 m target cells, 0.10 m clearance. All of them are command-line options;
+  - (b) a carrier that holds all k pods at once;
+  - (c) no defaults; every value required on the command line.
+- Recommendation: (a). One pod at a time is the conservative assumption: its routes are never shorter than those of a larger carrier. The defaults only make the command usable.
+- Temporary choice in code (marked `QUESTION(Q39)`): (a) (`cosmic_planner.route`, `cosmic_planner.cli`).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).
+
+## Q40 – Field of view and site model of the coverage step (T08, 2026-12-24)
+- Question: T08 defines the field of view as a ≈ π(h·tan θ_max)² "at structure height h". It does not say which θ_max, from where h is measured, or how the structure to image is told apart from obstacles in a scene.
+- Options: (a) the three choices below; (b) a separate imaging angle in the environment file (an interface change); (c) the user gives the target area by hand.
+  - **θ_max:** the environment file's `cosmic_ray.muon_theta_max_deg` by default, overridable per plan. 80° gives very wide fields of view, so the README shows smaller values for imaging.
+  - **h:** measured from `<p>muon_detector_link` of a pod on the floor (spec §3) to the lowest face of the structure.
+  - **Structure:** prims whose lowest point is above the pod height (0.825 m) are the structure to image. Other prims that reach into the pod's height range are obstacles, enlarged by their bounding boxes, a conservative test.
+- Recommendation: (a). No interface change is needed, and the parameters are explicit.
+- Temporary choice in code (marked `QUESTION(Q40)` in `cosmic_planner.coverage`): (a).
+- Answer: (a), decided by the agent under the user's delegation (2026-12-24).

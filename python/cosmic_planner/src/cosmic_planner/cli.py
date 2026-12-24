@@ -31,7 +31,7 @@ from cosmic_scene.usd import load_scene
 
 S_PER_H: Final = 3600
 EXIT_ERROR: Final = 1
-#: Planning defaults (QUESTIONS.md Q39): survey choices, not physics; override them per campaign.
+# QUESTION(Q39): planning defaults are survey choices, not physics; override them per campaign.
 DEFAULT_MEASURE_H: Final = 24.0
 DEFAULT_MOVE_S: Final = 600
 DEFAULT_FOLD: Final = 2

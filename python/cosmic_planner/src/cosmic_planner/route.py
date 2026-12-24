@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-#: Placeholders, ``needs_measurement`` (robot team; QUESTIONS.md Q39).
+# QUESTION(Q39): one pod at a time, straight lines; placeholders ``needs_measurement`` (robot team).
 CARRIER_SPEED_M_S: Final = 0.5
 PICK_TIME_S: Final = 60.0
 PLACE_TIME_S: Final = 60.0

@@ -28,7 +28,10 @@ ros2 launch cosmic_bringup emulate_field_drive.launch.py record:=true bag:=field
 | `environment_file` | `""` | Environment file instead of the scene's |
 | `tables_root` | `.` | Base of relative table paths such as `tables/muon_emin_v0.h5` in the environment file |
 | `scenario` | per launch file | File in `cosmic_pose_scripts/scenarios`, or an absolute path |
-| `capsule_ids` | `""` | Subset of the pods |
+| `plan` | `""` | `cosmic-plan` file to animate instead of the scenario (T08) |
+| `plan_measure_s` | `20.0` | Simulated measurement time per round of a plan |
+| `plan_time_scale` | `0.05` | Simulated seconds per second of carrier work in a plan |
+| `capsule_ids` | `""` | Subset of the pods; by default those of the scenario or plan |
 | `duration_s` | per launch file | Simulated duration; `0` runs until stopped |
 | `real_time_factor` | `1.0` | Simulation seconds per wall-clock second |
 | `step_period_s` | `0.1` | Emulator step |

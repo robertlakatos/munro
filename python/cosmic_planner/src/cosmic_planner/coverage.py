@@ -116,6 +116,7 @@ def _box(vertices: FloatArray) -> Box:
     return Box((float(low[0]), float(low[1]), float(low[2])), (float(high[0]), float(high[1]), float(high[2])))
 
 
+# QUESTION(Q40): structure = prims above the pod height; obstacles = the rest within the pod height.
 def site_from_scene(scene: Scene, *, floor_z_m: float = 0.0) -> Site:
     """Split a scene into overhead structure and obstacles (module docstring).
 
