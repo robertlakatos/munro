@@ -239,4 +239,5 @@ def main (args : List String) : IO UInt32 := do
   writeVector dir "physics_neutron_calibration.json" (← Phys.Vectors.neutronCalibration)
   writeVector dir "physics_neutron_corrections.json" (← Phys.Vectors.neutronCorrections)
   writeVector dir "physics_neutron_footprint.json" (← Phys.Vectors.neutronFootprint)
+  writeVector dir "physics_neutron_shielding.json" (← Phys.Vectors.neutronShielding)
   return 0

@@ -7,4 +7,5 @@ import MunroFormal.Json
 import MunroFormal.Phys.Quadrature
 import MunroFormal.Phys.Muon
 import MunroFormal.Phys.Neutron
+import MunroFormal.Phys.Shielding
 import MunroFormal.Phys.Vectors

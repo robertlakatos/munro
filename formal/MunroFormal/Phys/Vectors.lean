@@ -1,6 +1,7 @@
 import MunroFormal.Json
 import MunroFormal.Phys.Muon
 import MunroFormal.Phys.Neutron
+import MunroFormal.Phys.Shielding
 
 /-!
 # Physics test vectors
@@ -284,5 +285,48 @@ def neutronFootprint : IO J := do
       group "scaled_distance" "r* = r / F_p / F_veg, F_p = 0.4922/(0.86 - exp(-p/1013)), F_veg = 1 - 0.17 (1 - exp(-0.41 H)) (1 + exp(-9.25 theta))" directRel 0.0 rsCases,
       group "d86" "D86 = (1/rho_bulk) (8.321 + 0.14249 (0.96655 + exp(-0.01 r*)) (20 + theta)/(0.0429 + theta)), cm" directRel 0.0 d86Cases,
       group "footprint" "integral_0_600 = integral of W_r dr over [0, 600 m]; r86_m solves integral_0^R86 W_r dr = 0.86 integral_0_600" numericRel 0.0 fpCases])])
+
+/-! ## physics_neutron_shielding.json -/
+
+def neutronShielding : IO J := do
+  let m := Shielding.exponent
+  let lam := Shielding.attenuationLengthKgM2
+  let mut cdfCases : List J := []
+  for d in [0.0, 5.0, 15.0, 30.0, 45.0, 60.0, 89.0, 90.0] do
+    let e := degToRad d
+    cdfCases := cdfCases ++ [.obj [("exponent", float m), ("elevation_rad", float e), ("cdf", float (Shielding.cdf m e))]]
+  let mut invCases : List J := []
+  for u in [0.0, 0.01, 0.25, 0.5, 0.75, 0.99, 1.0] do
+    let e := Shielding.invCdf m u
+    expect (u == 0.0 || (Shielding.cdf m e - u).abs < 1e-12) s!"cdf(invcdf) {u}"
+    invCases := invCases ++ [.obj [("exponent", float m), ("share", float u), ("elevation_rad", float e)]]
+  let mut cellCases : List J := []
+  for cells in [4, 16] do
+    for j in List.range cells do
+      cellCases := cellCases ++ [.obj [("exponent", float m), ("cells", .nat cells), ("cell", .nat j),
+        ("elevation_rad", float (Shielding.cellElevation m cells j))]]
+  let thicknesses : List (List Float) :=
+    [[0.0, 0.0, 0.0, 0.0], [1920.0, 1920.0, 1920.0, 1920.0], [0.0, 720.0, 1920.0, 26713.0], [100.0, 200.0]]
+  let mut factorCases : List J := []
+  for xs in thicknesses do
+    let f := Shielding.factor lam xs
+    expect (f > 0.0 && f <= 1.0) s!"0 < S <= 1 for {xs}"
+    factorCases := factorCases ++ [.obj [("attenuation_length_kg_m2", float lam),
+      ("mass_thickness_kg_m2", .arr (xs.map float)), ("factor", float f)]]
+  let mut meanCases : List J := []
+  for (ws, ss) in [([0.5, 0.3, 0.2], [1.0, 1.0, 1.0]), ([0.5, 0.3, 0.2], [0.4, 0.8, 1.0]), ([2.0, 1.0], [0.5, 0.25])] do
+    meanCases := meanCases ++ [.obj [("weights", .arr (ws.map float)), ("factors", .arr (ss.map float)),
+      ("mean", float (Shielding.footprintMean ws ss))]]
+  return .obj (header "formal/MunroFormal/Phys/Shielding.lean"
+      "Shielding of the neutron-producing flux by structures above the soil (physics_models.md section 4.8): equal-share elevation cells of I(e) ~ sin^m(e) and the mean attenuation exp(-X/Lambda); proven in formal/Physics/Shielding.lean"
+      "own_model" ++ [
+    ("constants", .obj [("exponent", float m), ("attenuation_length_g_cm2", float Shielding.attenuationLengthGCm2),
+      ("attenuation_length_kg_m2", float lam)]),
+    ("groups", .arr [
+      group "elevation_cdf" "sin(e)^(m+1)" directRel directAbs cdfCases,
+      group "elevation_inverse_cdf" "asin(u^(1/(m+1)))" directRel directAbs invCases,
+      group "cell_elevation" "asin(((j + 1/2)/J)^(1/(m+1)))" directRel directAbs cellCases,
+      group "factor" "mean of exp(-X/Lambda)" directRel directAbs factorCases,
+      group "footprint_mean" "sum(w S) / sum(w)" directRel directAbs meanCases])])
 
 end Munro.Phys.Vectors

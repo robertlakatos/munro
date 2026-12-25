@@ -6,6 +6,11 @@ spaced azimuths; every node takes the moisture of the raster cell it falls in (t
 raster). Summing the node weights per cell gives the W_i, and their total equals the analytical
 normalisation to the Simpson accuracy (better than 10⁻⁹), so the weighted mean Σ W_i θ_i / Σ W_i is the
 mean over the nodes. The average is iterated in W_r(h, θ_eff) as in Schrön et al. (2017), Sect. 2.3.
+
+**Shielding (section 4.8).** A structure above the soil reduces the flux that produces the neutrons there by
+the local factor S (:mod:`cosmic_emulator.shielding`). Each node then contributes in proportion to S: the
+footprint moisture is Σ W S θ / Σ W S and the expected rate is multiplied by the footprint mean Σ W S. Without
+a structure near the footprint (S = 1 at every node) both reduce exactly to the unshielded model.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import numpy as np
 import numpy.typing as npt
 
 from cosmic_emulator.models import neutron
+from cosmic_emulator.shielding import ShieldingRaster, footprint_mean
 from cosmic_scene.raster import MoistureRaster
 from cosmic_scene.usd import Terrain, to_world
 
@@ -99,6 +105,8 @@ class NeutronState:
     footprint_radius_m: float
     water_equivalent_kg_kg: float
     height_m: float
+    shielding: float
+    """Footprint mean of the shielding factor (section 4.8); 1 without structures."""
     clamped_footprint_domain: bool
     clamped_height: bool
     below_calibration_range: bool
@@ -108,10 +116,9 @@ _QUADRATURE: Final = neutron.radial_quadrature(RADIAL_INTERVALS)
 _AZIMUTHS: Final = np.arange(AZIMUTH_NODES) * (2.0 * math.pi / AZIMUTH_NODES)
 
 
-def ring_moisture(soil: SoilModel, centre_map: FloatArray) -> FloatArray:
-    """Mean moisture on each radial quadrature ring around a point (azimuthal mean)."""
+def _ring_points(centre_map: FloatArray) -> FloatArray:
     r = _QUADRATURE.r_m[:, np.newaxis]
-    points = np.stack(
+    return np.stack(
         [
             (centre_map[0] + r * np.cos(_AZIMUTHS)).ravel(),
             (centre_map[1] + r * np.sin(_AZIMUTHS)).ravel(),
@@ -119,24 +126,61 @@ def ring_moisture(soil: SoilModel, centre_map: FloatArray) -> FloatArray:
         ],
         axis=1,
     )
+
+
+def ring_moisture(soil: SoilModel, centre_map: FloatArray) -> FloatArray:
+    """Mean moisture on each radial quadrature ring around a point (azimuthal mean)."""
+    points = _ring_points(centre_map)
     result: FloatArray = soil.moisture_at(points).reshape(len(_QUADRATURE.r_m), AZIMUTH_NODES).mean(axis=1)
     return result
 
 
-def footprint_moisture(rings: FloatArray, humidity_g_m3: float, pressure_hpa: float) -> tuple[float, bool]:
-    """Iterated footprint-weighted mean θ_eff (section 4.3); the flag says whether h or θ were clamped."""
+def shielded_rings(
+    soil: SoilModel, centre_map: FloatArray, shielding: ShieldingRaster
+) -> tuple[FloatArray, FloatArray] | None:
+    """Per ring, the azimuthal means of S·θ and of S (section 4.8); None if S = 1 at every node."""
+    points = _ring_points(centre_map)
+    factor = shielding.at(points[:, 0], points[:, 1])
+    if np.all(factor == 1.0):
+        return None
+    shape = (len(_QUADRATURE.r_m), AZIMUTH_NODES)
+    theta = soil.moisture_at(points)
+    return (theta * factor).reshape(shape).mean(axis=1), factor.reshape(shape).mean(axis=1)
+
+
+def footprint_moisture(
+    rings: FloatArray, humidity_g_m3: float, pressure_hpa: float, ring_shielding: FloatArray | None = None
+) -> tuple[float, bool]:
+    """Iterated footprint-weighted mean θ_eff (section 4.3); the flag says whether h or θ were clamped.
+
+    With ``ring_shielding`` (the ring means of S, section 4.8), ``rings`` holds the ring means of S·θ and
+    the mean is Σ W·(Sθ) / Σ W·S.
+    """
     area = _QUADRATURE.r_m * _QUADRATURE.weights_m
-    theta = float(np.sum(area * rings) / np.sum(area))
+    shield = np.ones_like(rings) if ring_shielding is None else ring_shielding
+    theta = float(np.sum(area * rings) / np.sum(area * shield))
     clamped = False
     for _ in range(MAX_ITERATIONS):
         h, t, changed = neutron.clamp_footprint_domain(humidity_g_m3, theta)
         clamped = clamped or changed
         weights = neutron.quadrature_weights(_QUADRATURE, h, t, pressure_hpa, VEGETATION_HEIGHT_M)
-        updated = float(np.sum(weights * rings))
+        if ring_shielding is None:
+            updated = float(np.sum(weights * rings))
+        else:
+            updated = float(np.sum(weights * rings) / np.sum(weights * ring_shielding))
         if abs(updated - theta) < ITERATION_TOLERANCE_M3_M3:
             return updated, clamped
         theta = updated
     return theta, clamped
+
+
+def footprint_shielding(
+    ring_shielding: FloatArray, humidity_g_m3: float, soil_moisture_m3_m3: float, pressure_hpa: float
+) -> float:
+    """Footprint mean Σ W·S of the shielding factor at the footprint moisture (section 4.8)."""
+    h, t, _ = neutron.clamp_footprint_domain(humidity_g_m3, soil_moisture_m3_m3)
+    weights = neutron.quadrature_weights(_QUADRATURE, h, t, pressure_hpa, VEGETATION_HEIGHT_M)
+    return footprint_mean(weights, ring_shielding)
 
 
 @functools.lru_cache(maxsize=256)
@@ -156,10 +200,17 @@ def evaluate(
     pressure_pa: float,
     humidity_g_m3: float,
     intensity_scale: float,
+    shielding: ShieldingRaster | None = None,
 ) -> NeutronState:
-    """Evaluate the expected rate of one neutron module at a map position (section 4.1)."""
+    """Evaluate the expected rate of one neutron module at a map position (sections 4.1 and 4.8)."""
     pressure_hpa = pressure_pa / neutron.PA_PER_HPA
-    theta_eff, clamped = footprint_moisture(ring_moisture(soil, module_map), humidity_g_m3, pressure_hpa)
+    shielded = None if shielding is None else shielded_rings(soil, module_map, shielding)
+    factor = 1.0
+    if shielded is None:
+        theta_eff, clamped = footprint_moisture(ring_moisture(soil, module_map), humidity_g_m3, pressure_hpa)
+    else:
+        theta_eff, clamped = footprint_moisture(shielded[0], humidity_g_m3, pressure_hpa, shielded[1])
+        factor = footprint_shielding(shielded[1], humidity_g_m3, theta_eff, pressure_hpa)
     water = float(neutron.gravimetric_kg_kg(theta_eff, soil.bulk_density_kg_m3, soil.lattice_water_kg_kg))
     clamped_height_m = min(max(height_m, neutron.HEIGHT_MIN_M), neutron.HEIGHT_MAX_M)
     rate = neutron.expected_rate_hz(
@@ -169,11 +220,12 @@ def evaluate(
         neutron.height_factor(clamped_height_m),
     )
     return NeutronState(
-        expected_rate_hz=rate,
+        expected_rate_hz=rate if shielded is None else rate * factor,
         footprint_soil_moisture_m3_m3=theta_eff,
         footprint_radius_m=footprint_radius(humidity_g_m3, theta_eff, pressure_hpa),
         water_equivalent_kg_kg=water,
         height_m=height_m,
+        shielding=factor,
         clamped_footprint_domain=clamped,
         clamped_height=clamped_height_m != height_m,
         below_calibration_range=water < neutron.CALIBRATION_MIN_KG_KG,

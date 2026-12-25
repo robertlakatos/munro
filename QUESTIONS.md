@@ -467,3 +467,16 @@ Add one entry per question. The user answers here or in the linked issue.
   7. **Moisture map source.** Only the neutron pod, while it rides on the carrier's deck, feeds the moisture map. The first full recording used every pod's neutron counts: the four imaging pods (240 h under the structures) and the neutron pod parked at the depot between rounds swamped the 2 h park stops in every cell through the ≈ 190 m footprint, and the map came out nearly uniform. The imaging pods also stand under concrete, which shields their soil footprint (not modelled by the neutron model, so their counts would mislead a real map too).
 - Temporary choice: as listed.
 - Answer: decided by the agent (T14), within the user's request.
+
+## Q58 – Shielded neutron model: sources and approximations (T15, 2026-12-25)
+
+- Question: how should the neutron model treat a structure above the soil, so the story demo can show whether wet soil under the bridge reaches the detector? The user chose to extend the model with a cited shielding term rather than keep it a documented limit.
+- Options: (a) the cosmogenic-nuclide treatment of geometric shielding. Production follows the flux (Dunne et al. 1999), the angular distribution is sin^2.3 (Balco 2007, `skyline.m`), and attenuation is exp(−X/Λ) with Λ = 160 g/cm². The factor scales each soil point's contribution in the footprint. (b) Neutron transport through concrete with a Monte Carlo code (URANOS, MCNP). ADR-0005 keeps this out of the product. (c) No change.
+- Recommendation: (a), `docs/physics_models.md` §4.8, model 0.4.0. Approximations and their effect:
+  1. **Λ.** Λ = 160 g/cm² is taken from a secondary source (Davies 2022, citing Gosse and Phillips 2001 and Balco et al. 2008, neither readable here). Davies gives 121–170 g/cm² for rock. At the story deck S is 0.36 / 0.43 / 0.45 for Λ = 121 / 160 / 170.
+  2. **Materials.** Concrete, steel and water use the rock Λ in g/cm². Concrete is close to rock in composition; the steel plate and the water pocket are small parts of the deck.
+  3. **What stays out.** Neutrons produced, moderated or reflected in the structure (hydrogen in concrete adds a signal of its own), and the structure between the soil and the detector. A CRNS reading under a structure is therefore a model estimate, not validated against measurements.
+  4. **Golden data.** The model change lowers the expected neutron rates of pods under structures: `bridge_underpass` by 21 %, `slab` and `slab_void` by 10 %, the people of `crowd` and `person_near_detector` by 0.3 %. The golden data were regenerated for model 0.4.0; the muon rates are unchanged. The tables must be rebuilt for the new model version (`tools/build_tables.py`).
+  5. **Onboard correction.** The moisture mapper uses the same factor from the as-designed boxes (never the defects or the truth). It weights each cell by S and divides the counts by the footprint mean of S, so a shielded pod does not read the soil as wetter. The module's own cell uses the mean S of the cell.
+- Temporary choice: (a).
+- Answer: model extension chosen by the user (2026-12-25); the details were decided by the agent (T15).

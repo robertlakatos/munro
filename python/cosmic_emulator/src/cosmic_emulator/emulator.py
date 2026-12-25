@@ -42,7 +42,7 @@ from cosmic_core.config import EnvironmentConfig
 from cosmic_core.frames import CAPSULE_FOOTPRINT, MUON_DETECTOR_LINK, NEUTRON_DETECTOR_LINK, translation_m
 from cosmic_core.rng import make_generator
 from cosmic_core.units import NS_PER_S
-from cosmic_emulator import detector, neutron_field, records, transport
+from cosmic_emulator import detector, neutron_field, records, shielding, transport
 from cosmic_emulator.backends import Backend, ReferenceBackend
 from cosmic_emulator.geometry import RayScene, Solid, placed
 from cosmic_emulator.models import muon
@@ -185,6 +185,8 @@ class Emulator:
         self.previous_ns: int | None = None
         self.next_housekeeping_ns = 0
         self._scene_cache: tuple[tuple[object, ...], RayScene] | None = None
+        self._shielding_cache: tuple[tuple[object, ...], shielding.ShieldingRaster | None] | None = None
+        self._motion: tuple[object, ...] = ()
         self._object_paths = frozenset(solid.path for solid in self.static_solids)
         self._log_start_up()
 
@@ -266,6 +268,7 @@ class Emulator:
         exposure_to = self.exposure_ns(stamp_ns)
         publish_slow = stamp_ns >= self.next_housekeeping_ns
         scene = self._ray_scene(poses, motion)
+        self._motion = tuple(sorted(motion.items()))
         messages: list[records.Message] = []
         for capsule_id in self.active:
             state, pose = self.capsules[capsule_id], poses[capsule_id]
@@ -464,6 +467,15 @@ class Emulator:
         state.neutron_cache = (pose, scene, result)
         return result
 
+    def _shielding(self, scene: RayScene) -> shielding.ShieldingRaster | None:
+        """Shielding raster of the scene objects (section 4.8), rebuilt only when they move; pods excluded."""
+        if self._shielding_cache is not None and self._shielding_cache[0] == self._motion:
+            return self._shielding_cache[1]
+        objects = [solid for solid in scene.solids if solid.path in self._object_paths]
+        raster = shielding.shielding_raster(objects, ground_paths=frozenset(self.terrain_paths))
+        self._shielding_cache = (self._motion, raster)
+        return raster
+
     def _evaluate_neutron_state(self, state: _CapsuleState, pose: Pose, scene: RayScene) -> neutron_field.NeutronState:
         assert self.soil is not None  # noqa: S101 - checked by the caller
         module = pose.apply(np.array([translation_m(NEUTRON_DETECTOR_LINK, CAPSULE_FOOTPRINT)]))
@@ -483,6 +495,7 @@ class Emulator:
             pressure_pa=atmosphere.pressure_pa,
             humidity_g_m3=atmosphere.absolute_humidity_g_m3,
             intensity_scale=self.config.cosmic_ray.intensity_scale,
+            shielding=self._shielding(scene),
         )
         if result.clamped_height:
             self._warn_once(

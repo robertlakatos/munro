@@ -4,7 +4,7 @@
   "provenance": "own_model",
   "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
   "generator": "tools/make_golden.py",
-  "model_version": "0.3.0",
+  "model_version": "0.4.0",
   "scene_sha256": "9b75464329dd5863d12aa1742c7478026f251efbf7365be80dcd146ad5f9ad09",
   "environment_sha256": "f97a08be6e6171d9d9ae48197b2483bdfb550a967f9489728b8e06d016f70689",
   "muon_theta_max_deg": 80.0,

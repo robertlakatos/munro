@@ -159,6 +159,10 @@ properties, so a Python result that violates one of them is a bug in the code, n
 | `Neutron.relativeRate_strictAntiOn`, `Neutron.relativeRate_gt` | More water means fewer neutrons; the rate stays above `a₁ N₀`. |
 | `Neutron.*Factor_pos`, `Neutron.*Factor_ref`, `Neutron.combinedFactor_*` | Pressure, water-vapour and intensity factors are positive multiplicative factors, each 1 at reference conditions. |
 | `Neutron.pressureFactor_strictAnti`, `Neutron.vapourFactor_strictAntiOn` | Higher pressure and more water vapour lower the expected rate. |
+| `Shielding.hasDerivAt_cdf`, `Shielding.cdf_zero`, `Shielding.cdf_half_pi`, `Shielding.cdf_monotoneOn` | The share sin^(m+1)(e) of the flux below elevation e is the integral of the flux density (m+1) sin^m e cos e, from 0 to 1 (T15, §4.8). |
+| `Shielding.invCdf_mem`, `Shielding.cdf_invCdf`, `Shielding.cell_share` | The inverse maps [0, 1] into [0, π/2] and inverts the share, so each of the J elevation cells carries 1/J of the flux. |
+| `Shielding.factor_pos`, `Shielding.factor_le_one`, `Shielding.factor_zero`, `Shielding.factor_antitone` | The shielding factor is in (0, 1], equals 1 without matter, and never rises with more matter. |
+| `Shielding.footprint_mean_mem` | The footprint mean of factors in (0, 1] lies in (0, 1]. |
 
 ## Test vectors – `tests/vectors/`
 

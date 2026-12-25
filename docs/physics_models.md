@@ -36,12 +36,18 @@ Every source was read in full text on 2026-12-23, except the inaccessible ones l
 | Zreda et al. 2012, HESS 16, 4079 (and its corrigendum, HESS 17, 1065) | PDF | Calibration function (Eq. 4), corrections (Eqs. 5–7), footprint and depth statements |
 | Schrön et al. 2017, HESS 21, 5009 | PDF | W_r (Eq. 6), W_d (Eq. 4), Appendix A, Table A1 |
 | Köhli et al. 2015, preprint arXiv:1602.04469v1 | arXiv PDF | Definition of R86 (Eqs. 1–2), units of the parameter functions (Appendix A), validity |
+| Balco 2007, CRONUS-Earth Al-26/Be-10 calculator v2, MATLAB function reference, `skyline.m` (Eq. 74) | HTML full text (read 2026-12-25) | Share of the flux below a horizon angle, (sin θ)^3.3 (§4.8) |
+| Dunne, Elmore and Muzikar 1999, Geomorphology 27, 3–11 | Abstract (read 2026-12-25) | Geometric shielding of spallation production; production proportional to the flux (§4.8) |
+| Davies 2022, as published on antarcticglaciers.org, "Attenuation of cosmogenic nuclide particles" | HTML full text (read 2026-12-25) | Λ = 160 g/cm² in rock, range 121–170 g/cm², citing Gosse and Phillips 2001 and Balco et al. 2008 (§4.8) |
 
 Not accessible:
 - Desilets et al. 2010: the publisher returned HTTP 403.
 - Rosolem et al. 2013: the publisher returned HTTP 403.
 - Lynch and Dahl 1991: not attempted, because it is behind a paywall.
 - Desilets and Zreda 2003: not attempted.
+- Balco et al. 2008: the calculator documentation PDF returned HTTP 404; the paper is behind a paywall.
+- Gosse and Phillips 2001: not attempted, because it is behind a paywall.
+- Dunne et al. 1999: only the abstract page was reachable.
 
 Their content is used only as restated in the accessible papers above, and each use says which paper it is restated in. See [QUESTIONS.md](../QUESTIONS.md) Q24.
 
@@ -443,11 +449,39 @@ Each attribute states the model version and the source of each parameter.
 | Neglected effect | Comment |
 | --- | --- |
 | Neutron transport itself | Replaced by the empirical response (§4.2–4.3), by design (ADR-0005). |
-| Buildings, roads, water bodies and the carrier near the pod | The model sees only the terrain moisture. Other prims do not change the neutron rate in v0; spec §1 already excludes the carrier and pod bodies. |
+| Buildings, roads, water bodies and the carrier near the pod | Since model 0.4.0 (T15), structures above the soil shield the flux that produces neutrons there (§4.8). Not modelled: neutrons produced, moderated or reflected in the structures themselves (hydrogen in concrete), the structures between the soil and the detector, roads and water bodies as neutron sources. Spec §1 already excludes the carrier and pod bodies. |
 | Vegetation, snow, organic carbon, biomass water | Not in the scene schema; H_veg = 0 and θ_offset = θ_lw only. |
 | Depth profile of soil moisture | The raster has one value per cell (§4.3). |
 | Thermal neutrons, gamma background | See §5 (pulse-shape value). |
 | Spatial variation of humidity and pressure | One value per scene, from the environment file. |
+
+### 4.8 Shielding by structures above the soil
+
+The fast neutrons counted by CRNS are produced in the soil by the high-energy nucleon flux from the sky. A structure above a soil point (a bridge deck, a roof) absorbs part of that flux, so the soil beneath it produces fewer neutrons. The model takes the treatment of geometric shielding from cosmogenic-nuclide dating, where the same spallation flux produces nuclides in rock:
+
+- **Production follows the flux.** Dunne et al. (1999) assume "a decrease in the cosmic-ray flux will correspond proportionally to a decrease in the production rate" (abstract). This is the same multiplicative treatment as the incoming-intensity factor f_I of §4.4.
+- **Angular distribution.** The flux per solid angle is I(e) ∝ sin^m(e) at elevation e, with m = 2.3. With dΩ = cos e de dφ, the share of the flux arriving below elevation e is sin^(m+1)(e). This is the (sin θ)^3.3 that Balco's CRONUS-Earth calculator uses for the horizon (`skyline.m`, Eq. 74).
+- **Attenuation.** Through a solid of mass thickness X along the direction of arrival, the flux falls as exp(−X/Λ) with Λ = 160 g/cm² = 1600 kg/m², the attenuation length of spallation in rock. It is "usually taken to be a constant, at 160 g cm⁻²", with a range of 121–170 g/cm² for solid rock (Davies 2022, citing Gosse and Phillips 2001 and Balco et al. 2008, which were not read). Concrete, steel and water use the same Λ in g/cm² (Q58).
+
+The local shielding factor of a soil point p is
+
+```latex
+S(p) = \frac{\int I(e)\, e^{-X(p,e,\varphi)/\Lambda}\, d\Omega}{\int I(e)\, d\Omega} \in (0, 1] .
+```
+
+- **Quadrature.** 16 elevation cells of equal flux share: edges e_j = arcsin((j/J)^(1/(m+1))), direction at the middle of each cell's share. These are combined with 32 equal azimuth sectors. Every direction carries the same share, so S is the mean of exp(−X/Λ). Against a 64 × 128 quadrature, S differs by at most 2.5 % (beside an abutment edge) and mostly by under 1 % at the story site. Under a wide horizontal slab it matches the analytic (m+1)∫ sin^m e cos e exp(−X₀/(Λ sin e)) de within 0.01 (test).
+- **Raster.** X is the sum of ρ L over the scene's solids (air excluded: the atmosphere is in f_P). It comes from the same ray queries on every backend. S is tabulated at 1 m nodes over the solids' footprint plus 25 m and interpolated bilinearly; outside, S = 1. From the edge, a 6.8 m high deck appears below 15°, where 1.2 % of the flux arrives. Pods and the carrier are not shielding solids.
+- **Footprint.** Each footprint node contributes in proportion to its S. The footprint moisture becomes θ_eff = Σ W S θ / Σ W S, and the expected rate of §4.1 is multiplied by the footprint mean F_S = Σ W S / Σ W. With S = 1 at every node both reduce exactly to the unshielded model, so scenes without structures near the footprint are unchanged.
+
+| Point of the story site (`bridge_garage_park`) | S at Λ = 121 / 160 / 170 g/cm² |
+| --- | --- |
+| Under the deck (0.8 m concrete) | 0.36 / 0.43 / 0.45 |
+| Under the garage roof (0.3 m) | 0.47 / 0.54 / 0.56 |
+| Under deck and roof | 0.20 / 0.27 / 0.29 |
+
+A pod under the bridge still counts the neutrons from the open soil around it, because the footprint is much larger than the bridge. The golden data of `bridge_underpass` fall by 21 % and those of `slab` by 10 %.
+
+**Onboard use.** The moisture mapper (T15) knows the as-designed structures. It weights each cell by the design's S and divides the counts by the footprint mean of S (Q58).
 
 ## 5. Detector response (placeholders)
 
@@ -506,6 +540,7 @@ The Lean proofs are in [`formal/Physics/`](../formal/Physics), use Mathlib (pinn
 | Highland (§3.4) | `Highland.lean` | θ₀ > 0 and strictly increasing in t on its domain |
 | Footprint (§4.3) | `Footprint.lean` | w ≥ 0 and ∫₀^600 w = 1; Eq. 6 branches positive for positive amplitudes; discrete weights sum to 1; weighted mean within the cell range |
 | Neutron response (§4.2, 4.4) | `Neutron.lean` | g strictly decreasing and the exact inverse of the published function; all correction factors positive and 1 at reference; f_P and f_v decreasing |
+| Shielding (§4.8) | `Shielding.lean` | F(e) = sin^(m+1)(e) has the flux density (m+1) sin^m e cos e as its derivative, F(0) = 0, F(π/2) = 1, F monotone; F⁻¹ maps [0, 1] into [0, π/2] and inverts F, so each elevation cell carries 1/J; 0 < S ≤ 1, S = 1 without matter, S antitone in X; the footprint mean of factors in (0, 1] lies in (0, 1] |
 
 Test vectors (owner T06, regenerated by `lake exe gen_vectors`; CI fails on any difference):
 - `physics_muon_flux.json`
@@ -515,6 +550,7 @@ Test vectors (owner T06, regenerated by `lake exe gen_vectors`; CI fails on any 
 - `physics_neutron_calibration.json`
 - `physics_neutron_corrections.json`
 - `physics_neutron_footprint.json`
+- `physics_neutron_shielding.json`
 
 Each group states its formula and its tolerance. A value matches when |actual − expected| ≤ max(absolute, relative·|expected|).
 - **Tolerances:** relative 10⁻¹² for direct formulas, 10⁻⁹ for integrals, roots and table interpolation.
@@ -543,10 +579,15 @@ The golden data of the test scenes (`tests/golden/`) are expected rates obtained
 
 ## 7. References
 
+- Balco, G. (2007). CRONUS-Earth Al-26/Be-10 exposure age calculator, MATLAB function reference, version 2, `skyline.m`. https://hess.ess.washington.edu/math/docs/al_be_v2/al_be_fctn_desc/node23.html
+- Balco, G., Stone, J. O., Lifton, N. A. and Dunai, T. J. (2008). A complete and easily accessible means of calculating surface exposure ages or erosion rates from ¹⁰Be and ²⁶Al measurements. Quaternary Geochronology 3, 174–195. doi:10.1016/j.quageo.2007.12.001 *Not accessible; Λ used as restated by Davies 2022.*
 - Chirkin, D. (2004). Fluxes of atmospheric leptons at 600 GeV – 60 TeV. arXiv:hep-ph/0407078. doi:10.48550/arXiv.hep-ph/0407078
 - CMS Collaboration (2010). Measurement of the charge ratio of atmospheric muons with the CMS detector. Phys. Lett. B. arXiv:1005.5332. doi:10.1016/j.physletb.2010.07.033
+- Davies, B. J. (2022). Cosmogenic nuclide dating. In: Treatise on Geomorphology, 2nd ed., Cryospheric Geomorphology, Elsevier, 249–280; as published on antarcticglaciers.org, "Attenuation of cosmogenic nuclide particles" (read 2026-12-25).
 - Desilets, D., Zreda, M. and Ferré, T. (2010). Nature's neutron probe: Land surface hydrology at an elusive scale with cosmic rays. Water Resour. Res. 46, W11505. doi:10.1029/2009WR008726 (as cited by Zreda et al. 2012 and Schrön et al. 2017). *Not accessible; used as restated there.*
 - Desilets, D. and Zreda, M. (2003). Spatial and temporal distribution of secondary cosmic-ray nucleon intensities and applications to in situ cosmogenic dating. Earth Planet. Sci. Lett. 206, 21–42 (as cited by Zreda et al. 2012). *Not read; the attenuation length range is used as restated by Zreda et al. 2012.*
+- Dunne, A., Elmore, D. and Muzikar, P. (1999). Scaling factors for the rates of production of cosmogenic nuclides for geometric shielding and attenuation at depth on sloped surfaces. Geomorphology 27, 3–11. doi:10.1016/S0169-555X(98)00086-5 *Abstract only.*
+- Gosse, J. C. and Phillips, F. M. (2001). Terrestrial in situ cosmogenic nuclides: theory and application. Quaternary Science Reviews 20, 1475–1560. doi:10.1016/S0277-3791(00)00171-2 *Not read; Λ used as restated by Davies 2022.*
 - Groom, D. E., Mokhov, N. V. and Striganov, S. I. (2001). Muon stopping power and range tables 10 MeV–100 TeV. Atomic Data and Nuclear Data Tables 78, 183–356 (as cited by the PDG review, ref. 7). Tables as distributed by the PDG, 2024 files (§3.2).
 - Guan, M., Chu, M.-C., Cao, J., Luk, K.-B. and Yang, C. (2015). A parametrization of the cosmic-ray muon flux at sea-level. arXiv:1509.06176 [hep-ex]. doi:10.48550/arXiv.1509.06176
 - Haino, S. et al. (BESS collaboration) (2004). Measurements of primary and atmospheric cosmic-ray spectra with the BESS-TeV spectrometer. Phys. Lett. B 594, 35–46. doi:10.1016/j.physletb.2004.05.019, arXiv:astro-ph/0403704 (validation reference, T10).

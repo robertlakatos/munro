@@ -5,3 +5,4 @@ import Physics.Zenith
 import Physics.Highland
 import Physics.Footprint
 import Physics.Neutron
+import Physics.Shielding
