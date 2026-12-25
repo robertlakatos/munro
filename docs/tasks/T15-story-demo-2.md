@@ -19,12 +19,12 @@
 6. Guide, QUESTIONS entries, STATUS.
 
 ## Acceptance criteria
-- [ ] The right-hand view shows the gold reference above Munro's map. The map error per layer falls over the recording, and its final value is reported in the guide.
-- [ ] `cosmic-live story --pods 1` records a single-pod mission in which the pod never leaves the deck. `--pods 5` reproduces the T14 mission structure.
-- [ ] The emulator's neutron rate under the bridge deck is below the open-field rate by the shielding factor (test). Far from any structure, the rate is unchanged (test, and the existing golden data).
-- [ ] Lean: `lake build` passes without `sorry`. Python reproduces the new physics vectors.
-- [ ] The guide states, with numbers from the recordings, how much of the neutron signal under the bridge comes from the soil beneath it, and whether the wet patch there shows in the map.
-- [ ] All CLAUDE.md §7 gates pass.
+- [x] The right-hand view shows the gold reference above Munro's map. The map error per layer falls over the recording, and its final value is reported in the guide.
+- [x] `cosmic-live story --pods 1` records a single-pod mission in which the pod never leaves the deck. `--pods 5` reproduces the T14 mission structure.
+- [x] The emulator's neutron rate under the bridge deck is below the open-field rate by the shielding factor (test). Far from any structure, the rate is unchanged (test, and the existing golden data).
+- [x] Lean: `lake build` passes without `sorry`. Python reproduces the new physics vectors.
+- [x] The guide states, with numbers from the recordings, how much of the neutron signal under the bridge comes from the soil beneath it, and whether the wet patch there shows in the map.
+- [x] All CLAUDE.md §7 gates pass.
 
 ## Out of scope
 - Neutron transport through the structure (production, moderation and reflection in concrete): it would need a Monte Carlo code (ADR-0005 keeps it out of the product).
