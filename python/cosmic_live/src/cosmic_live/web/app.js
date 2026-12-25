@@ -1,6 +1,7 @@
-// Munro story demo player (T14): replays a mission recorded with the real emulator and mappers.
-// Left: the real world (robot, pods, structures). Right: what Munro reconstructs from the raw data,
-// with the gold reference (scene truth) for comparison. Times are real (exposure) seconds.
+// Munro story demo player (T14, T15): replays a mission recorded with the real emulator and mappers.
+// Left: the real world (robot, pods, structures). Right, top: the gold reference (scene truth); right,
+// bottom: what Munro reconstructs from the raw data, with its error against the reference. All three views
+// share one camera. Times are real (exposure) seconds.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,11 +14,15 @@ const TEXT = {
     subtitle: 'muon and neutron site survey', realTime: 'Real time elapsed', playback: 'Playback',
     worldTitle: 'Real world', worldHint: 'what you would see on site: defects and soil moisture are hidden',
     munroTitle: 'What Munro sees', munroHint: 'maps reconstructed from the raw detector data only',
-    goldHint: 'gold reference: the truth of the scene, for comparison', neutronNote:
+    goldTitle: 'Reference: the truth', goldHint: 'the real defects and soil moisture, for comparison only', neutronNote:
       'Neutron paths are illustrative; their number follows the measured rate. Muon directions come from detected events.',
+    mapError: 'Map error against the reference', moistureRms: 'Soil moisture (RMS)', errorNote:
+      'Layer error: 100 % = the map says nothing yet, 0 % = it matches the reference in shape.',
+    podsMany: (n) => `${n} pods: ${n - 1} imaging + 1 neutron`, podsOne: '1 pod: stays on the deck, measures muons and neutrons',
+    position: 'Position', measuringBoth: 'muons and neutrons',
     speedAuto: 'Auto speed', muons: 'Muons', neutrons: 'Neutrons', maxParticles: 'Max per second',
     layerDeck: 'Bridge deck', layerRoof: 'Garage roof', layerMoisture: 'Soil moisture', modeRecon: "Munro's map",
-    modeGold: 'Gold (truth)', outlines: 'Truth outlines', camStructures: 'Bridge & garage', camPark: 'Park',
+    outlines: 'Truth outlines', camStructures: 'Bridge & garage', camPark: 'Park',
     camFollow: 'Follow robot', loading: 'Loading the recorded mission…', defects: 'Defects (gold reference)',
     found: 'found', notYet: 'not yet', missed: 'not found', positions: 'Positions', parkStops: 'Park stops',
     defectsFound: 'Defects found', excess: 'Muon excess (more muons = less material)', moisture: 'Soil moisture (m³/m³)',
@@ -27,7 +32,7 @@ const TEXT = {
     where: { aboveGarage: '(above the garage)', openSpan: '(open span)', underBridge: '(under the bridge)',
       besideBridge: '(beside the bridge)' },
     kinds: { survey: 'Site survey', drive: 'Driving', pick: 'Picking up a pod', place: 'Placing a pod',
-      park_stop: 'Neutron measurement', wait: 'Waiting', idle: 'Done' },
+      park_stop: 'Neutron measurement', measure: 'Muon and neutron measurement', wait: 'Waiting', idle: 'Done' },
     defectKinds: { void: 'Air void', low_density: 'Honeycombed concrete', dense_inclusion: 'Steel plate',
       water_filled: 'Water-filled pocket', delamination: 'Thin delamination' },
   },
@@ -35,11 +40,15 @@ const TEXT = {
     subtitle: 'müon- és neutronalapú helyszínfelmérés', realTime: 'Eltelt valós idő', playback: 'Lejátszás',
     worldTitle: 'Valós világ', worldHint: 'ahogy a helyszínen látnád: a hibák és a talajnedvesség rejtve',
     munroTitle: 'Amit a Munro lát', munroHint: 'csak a nyers detektoradatokból rekonstruált térképek',
-    goldHint: 'aranytérkép: a jelenet valósága, összehasonlításhoz', neutronNote:
+    goldTitle: 'Referencia: a valóság', goldHint: 'a valódi hibák és talajnedvesség, csak összehasonlításhoz', neutronNote:
       'A neutronpályák szemléltetők, a számuk a mért rátát követi. A müonirányok detektált eseményekből jönnek.',
+    mapError: 'Térképhiba a referenciához képest', moistureRms: 'Talajnedvesség (RMS)', errorNote:
+      'Rétegek hibája: 100 % = a térkép még semmit sem mutat, 0 % = alakra egyezik a referenciával.',
+    podsMany: (n) => `${n} pod: ${n - 1} képalkotó + 1 neutron`, podsOne: '1 pod: a fedélzeten marad, müont és neutront mér',
+    position: 'Mérési pont', measuringBoth: 'müon- és neutronmérés',
     speedAuto: 'Automatikus', muons: 'Müonok', neutrons: 'Neutronok', maxParticles: 'Max. darab/s',
     layerDeck: 'Hídpálya', layerRoof: 'Garázsfödém', layerMoisture: 'Talajnedvesség', modeRecon: 'Munro térképe',
-    modeGold: 'Arany (valóság)', outlines: 'Valós körvonalak', camStructures: 'Híd és garázs', camPark: 'Park',
+    outlines: 'Valós körvonalak', camStructures: 'Híd és garázs', camPark: 'Park',
     camFollow: 'Robot követése', loading: 'A rögzített küldetés betöltése…', defects: 'Hibák (aranytérkép)',
     found: 'megtalálva', notYet: 'még nem', missed: 'nem találta', positions: 'Mérési pontok', parkStops: 'Parki megállók',
     defectsFound: 'Megtalált hibák', excess: 'Müontöbblet (több müon = kevesebb anyag)', moisture: 'Talajnedvesség (m³/m³)',
@@ -49,7 +58,7 @@ const TEXT = {
     where: { aboveGarage: '(a garázs fölött)', openSpan: '(szabad nyílás)', underBridge: '(a híd alatt)',
       besideBridge: '(a híd mellett)' },
     kinds: { survey: 'Helyszínfelmérés', drive: 'Úton', pick: 'Pod felvétele', place: 'Pod lerakása',
-      park_stop: 'Neutronmérés', wait: 'Várakozás', idle: 'Kész' },
+      park_stop: 'Neutronmérés', measure: 'Müon- és neutronmérés', wait: 'Várakozás', idle: 'Kész' },
     defectKinds: { void: 'Légüreg', low_density: 'Fészkes beton', dense_inclusion: 'Acéllemez',
       water_filled: 'Vízzel telt üreg', delamination: 'Vékony leválás' },
   },
@@ -69,8 +78,11 @@ const HU_LABELS = [
   [/^wait at the depot$/, 'várakozás a bázison'],
   [/^wait for the round to end$/, 'várakozás a kör végéig'],
   [/^return to the depot$/, 'vissza a bázisra'],
+  [/^position (\d+): measure muons and neutrons$/, '$1. pont: müon- és neutronmérés'],
+  [/^drive to position (\d+)$/, 'úton a $1. mérési pontra'],
 ];
 let lang = 'en';
+let podCount = 0;
 const t = (key) => TEXT[lang][key] ?? TEXT.en[key] ?? key;
 function label(text) {
   if (lang !== 'hu' || !text) return text ?? '';
@@ -80,6 +92,7 @@ function label(text) {
 function applyText() {
   document.documentElement.lang = lang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  if (podCount) document.getElementById('pods-label').textContent = podCount === 1 ? t('podsOne') : t('podsMany')(podCount);
   document.getElementById('lang').textContent = lang === 'en' ? 'HU' : 'EN';
 }
 
@@ -162,13 +175,14 @@ const SMOOTH_CELLS = 2;
 
 // ---------------------------------------------------------------------------------------------- app
 const state = {
-  time: 0, playing: true, speedMode: 'auto', speed: 3600, mode: 'recon', camera: 'structures',
+  time: 0, playing: true, speedMode: 'auto', speed: 3600, camera: 'structures',
   frame: -1, maxParticles: 60, showMuons: true, showNeutrons: true,
 };
 
 async function main() {
   const data = await load();
   const { site, story } = data;
+  podCount = site.pods ?? site.all_capsules.length;
   applyText();
   const app = buildApp(data);
   wireControls(app, site, story);
@@ -186,20 +200,24 @@ async function main() {
 function buildApp(data) {
   const { site, story } = data;
   const worldEl = document.getElementById('world');
+  const goldEl = document.getElementById('gold');
   const munroEl = document.getElementById('munro');
   const worldRenderer = new THREE.WebGLRenderer({ antialias: true });
+  const goldRenderer = new THREE.WebGLRenderer({ antialias: true });
   const munroRenderer = new THREE.WebGLRenderer({ antialias: true });
-  for (const [r, el] of [[worldRenderer, worldEl], [munroRenderer, munroEl]]) {
+  const views = [[worldRenderer, worldEl], [goldRenderer, goldEl], [munroRenderer, munroEl]];
+  for (const [r, el] of views) {
     r.setPixelRatio(Math.min(2, window.devicePixelRatio));
     el.appendChild(r.domElement);
   }
+  // One camera pose for all three views; the map views have their own aspect ratio.
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
   camera.position.set(-38, -46, 30);
-  const controlsA = new OrbitControls(camera, worldRenderer.domElement);
-  const controlsB = new OrbitControls(camera, munroRenderer.domElement);
-  controlsB.target = controlsA.target;
+  const mapCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+  const controls = views.map(([r]) => new OrbitControls(camera, r.domElement));
+  const controlsA = controls[0];
+  for (const c of controls) { c.target = controlsA.target; c.enableDamping = true; c.maxPolarAngle = Math.PI * 0.49; }
   controlsA.target.set(0, -3, 3);
-  for (const c of [controlsA, controlsB]) { c.enableDamping = true; c.maxPolarAngle = Math.PI * 0.49; }
 
   const world = new THREE.Scene();
   world.background = new THREE.Color('#bcd3e6');
@@ -299,7 +317,19 @@ function buildApp(data) {
   const rateTimes = Object.fromEntries(Object.entries(story.rates).map(([id, rows]) => [id, rows.map((r) => r[0])]));
   const frameSize = site.layers.length * 2 * site.density_grid.nx * site.density_grid.ny
     + 2 * site.moisture_grid.nx * site.moisture_grid.ny;
-  const scoreRows = buildScoreboard(site, story, (d) => focusOn(d.centre_m));
+  const board = buildScoreboard(site, story, (d) => focusOn(d.centre_m));
+  const scoreRows = board.rows, errorRows = board.errors;
+  let layerShown = site.layers.map(() => true);
+  // Draws the map scene for one of the two map views: the gold reference or Munro's reconstruction.
+  function renderMaps(renderer, which) {
+    layerViews.forEach((view, index) => {
+      view.goldMesh.visible = which === 'gold' && layerShown[index];
+      view.reconMesh.visible = which === 'recon' && layerShown[index];
+    });
+    moistureView.select(which);
+    outlines.visible = which === 'gold' || document.getElementById('show-outlines').checked;
+    renderer.render(munro, mapCamera);
+  }
   const timeline = new Timeline(document.getElementById('timeline'), story, (time) => { state.time = time; particles.clear(); });
   const tmp = [0, 0, 0];
 
@@ -316,11 +346,11 @@ function buildApp(data) {
   }
 
   function resize() {
-    for (const [r, el] of [[worldRenderer, worldEl], [munroRenderer, munroEl]]) {
-      r.setSize(el.clientWidth, el.clientHeight, false);
-    }
+    for (const [r, el] of views) r.setSize(el.clientWidth, el.clientHeight, false);
     camera.aspect = worldEl.clientWidth / Math.max(1, worldEl.clientHeight);
     camera.updateProjectionMatrix();
+    mapCamera.aspect = munroEl.clientWidth / Math.max(1, munroEl.clientHeight);
+    mapCamera.updateProjectionMatrix();
     timeline.resize();
   }
   window.addEventListener('resize', resize);
@@ -365,25 +395,25 @@ function buildApp(data) {
       podState[id] = [tmp[0], tmp[1], tmp[2]];
       const atDepot = tmp[2] < 0.05 && Math.hypot(tmp[0] - site.depot_m[0], tmp[1] - site.depot_m[1]) < DEPOT_LABEL_RADIUS_M;
       labels.place(`w-${id}`, camera, atDepot ? null : new THREE.Vector3(tmp[0], tmp[1], tmp[2] + 1.15));
-      labels.place(`m-${id}`, camera, atDepot ? null : new THREE.Vector3(tmp[0], tmp[1], tmp[2] + 1.15));
+      labels.place(`m-${id}`, mapCamera, atDepot ? null : new THREE.Vector3(tmp[0], tmp[1], tmp[2] + 1.15));
     }
     // Measuring rounds: the field of view of each standing imaging pod.
     const r = lastIndexAtOrBefore(roundStarts, time);
     const inRound = r >= 0 && time <= story.rounds[r][1];
-    cones.update(site.capsules.imaging.map((id) => podState[id]), inRound ? (time - story.rounds[r][0]) / (story.rounds[r][1] - story.rounds[r][0]) : -1);
+    cones.update(site.capsules.imaging.map((id) => podState[id]), inRound ? (time - story.rounds[r][0]) / (story.rounds[r][1] - story.rounds[r][0]) : -1, podCount === 1);
     // Maps.
     const f = Math.max(0, lastIndexAtOrBefore(frameTimes, time));
     if (f !== state.frame || state.dirty) {
       state.frame = f;
       state.dirty = false;
       const offset = f * frameSize;
-      layerViews.forEach((view, index) => view.show(data.maps, offset, index, state.mode));
-      moistureView.show(data.maps, offset, state.mode);
+      layerViews.forEach((view, index) => view.show(data.maps, offset, index));
+      moistureView.show(data.maps, offset);
       updateScoreboard(scoreRows, story, f, time);
+      updateErrors(errorRows, story, f);
     }
     measured.update(time);
-    outlines.visible = state.mode === 'gold' || document.getElementById('show-outlines').checked;
-    layerViews.forEach((view, index) => { view.mesh.visible = document.getElementById(`layer-${index}`).checked; });
+    layerShown = layerViews.map((_, index) => document.getElementById(`layer-${index}`).checked);
     moistureView.setVisible(document.getElementById('layer-moisture').checked);
     // Particles.
     const rates = Object.fromEntries(podIds.map((id) => [id, rateAt(id, time)]));
@@ -402,7 +432,7 @@ function buildApp(data) {
 
   return {
     setCamera,
-    refresh() { state.dirty = true; labels.setText('w-robot', t('robot')); buildLegend(site); },
+    refresh() { state.dirty = true; labels.setText('w-robot', t('robot')); buildLegend(site); board.render(); },
     tick(dt) {
       if (state.playing) {
         if (state.speedMode === 'auto') {
@@ -414,11 +444,14 @@ function buildApp(data) {
         state.time = Math.min(story.duration_s, state.time + state.speed * dt);
         if (state.time >= story.duration_s) state.playing = false;
       }
-      controlsA.update();
-      controlsB.update();
+      for (const c of controls) c.update();
+      mapCamera.position.copy(camera.position);
+      mapCamera.quaternion.copy(camera.quaternion);
+      mapCamera.updateMatrixWorld();
       update(state.time, dt);
       worldRenderer.render(world, camera);
-      munroRenderer.render(munro, camera);
+      renderMaps(goldRenderer, 'gold');
+      renderMaps(munroRenderer, 'recon');
       labels.flush();
     },
   };
@@ -476,14 +509,14 @@ function makeCones(site, scene) {
     return { cone, ring, fraction: -1 };
   });
   return {
-    update(positions, fraction) {
+    update(positions, fraction, onDeck) {
       items.forEach((item, i) => {
         const p = positions[i];
-        const standing = p && p[2] < 0.05 && fraction >= 0 && Math.hypot(p[0] - site.depot_m[0], p[1] - site.depot_m[1]) > 3;
+        const standing = p && (onDeck || p[2] < 0.05) && fraction >= 0 && Math.hypot(p[0] - site.depot_m[0], p[1] - site.depot_m[1]) > 3;
         item.cone.visible = item.ring.visible = Boolean(standing);
         if (!standing) return;
         item.cone.position.set(p[0], p[1], height / 2 + 0.5);
-        item.ring.position.set(p[0], p[1], 0.06);
+        item.ring.position.set(p[0], p[1], p[2] + 0.06);
         const rounded = Math.round(fraction * 100) / 100;
         if (rounded !== item.fraction) {
           item.fraction = rounded;
@@ -522,8 +555,9 @@ function makeTexturePlane(nx, ny, origin, cell, z) {
 
 function makeLayerView(site, layer, index, scene) {
   const g = site.density_grid;
-  const plane = makeTexturePlane(g.nx, g.ny, g.origin_m, g.cell_m, layer.height_m);
-  scene.add(plane.mesh);
+  const recon = makeTexturePlane(g.nx, g.ny, g.origin_m, g.cell_m, layer.height_m);
+  const truth = makeTexturePlane(g.nx, g.ny, g.origin_m, g.cell_m, layer.height_m);
+  scene.add(recon.mesh, truth.mesh);
   const gold = new Int8Array(decode64(site.gold.layers[index]).buffer);
   const inside = new Uint8Array(g.nx * g.ny);
   for (let iy = 0; iy < g.ny; iy++) for (let ix = 0; ix < g.nx; ix++) {
@@ -531,26 +565,24 @@ function makeLayerView(site, layer, index, scene) {
     inside[iy * g.nx + ix] = x >= layer.low_m[0] && x <= layer.high_m[0] && y >= layer.low_m[1] && y <= layer.high_m[1] ? 1 : 0;
   }
   const cells = g.nx * g.ny;
+  const paint = (out, k, rgb, alpha) => { out[k * 4] = rgb[0]; out[k * 4 + 1] = rgb[1]; out[k * 4 + 2] = rgb[2]; out[k * 4 + 3] = alpha * 255; };
+  for (let k = 0; k < cells; k++) {  // the gold is static
+    const kg = gold[k] * site.gold.step_kg_m2;
+    paint(truth.data, k, diverging(-kg / GOLD_FULL_KG_M2), inside[k] ? (Math.abs(kg) > 4 ? 0.95 : 0.25) : 0);
+  }
+  truth.texture.needsUpdate = true;
   return {
-    mesh: plane.mesh,
-    show(buffer, offset, i, mode) {
+    goldMesh: truth.mesh,
+    reconMesh: recon.mesh,
+    show(buffer, offset, i) {
       const excess = new Int8Array(buffer, offset + i * 2 * cells, cells);
       const sqrtw = new Uint8Array(buffer, offset + i * 2 * cells + cells, cells);
       const [value, weight] = smoothed(excess, sqrtw, g.nx, g.ny);
-      const out = plane.data;
       for (let k = 0; k < cells; k++) {
-        let rgb, alpha;
-        if (mode === 'gold') {
-          const kg = gold[k] * site.gold.step_kg_m2;
-          rgb = diverging(-kg / GOLD_FULL_KG_M2);
-          alpha = inside[k] ? (Math.abs(kg) > 4 ? 0.95 : 0.25) : 0;
-        } else {
-          rgb = diverging((value[k] * site.excess_step) / EXCESS_FULL);
-          alpha = inside[k] ? Math.min(1, (Math.sqrt(weight[k]) * site.sqrt_weight_step) / SQRT_WEIGHT_FULL) * 0.92 : 0;
-        }
-        out[k * 4] = rgb[0]; out[k * 4 + 1] = rgb[1]; out[k * 4 + 2] = rgb[2]; out[k * 4 + 3] = alpha * 255;
+        const alpha = inside[k] ? Math.min(1, (Math.sqrt(weight[k]) * site.sqrt_weight_step) / SQRT_WEIGHT_FULL) * 0.92 : 0;
+        paint(recon.data, k, diverging((value[k] * site.excess_step) / EXCESS_FULL), alpha);
       }
-      plane.texture.needsUpdate = true;
+      recon.texture.needsUpdate = true;
     },
   };
 }
@@ -597,11 +629,11 @@ function makeMoistureView(site, scene) {
   scene.add(truth.mesh);
   const cells = g.nx * g.ny;
   const layersBytes = site.layers.length * 2 * site.density_grid.nx * site.density_grid.ny;
-  let visible = true, current = 'recon';
+  let visible = true;
   return {
-    setVisible(v) { visible = v; recon.mesh.visible = v && current === 'recon'; truth.mesh.visible = v && current === 'gold'; },
-    show(buffer, offset, mode) {
-      current = mode;
+    setVisible(v) { visible = v; },
+    select(which) { recon.mesh.visible = visible && which === 'recon'; truth.mesh.visible = visible && which === 'gold'; },
+    show(buffer, offset) {
       const theta = new Uint8Array(buffer, offset + layersBytes, cells);
       const confidence = new Uint8Array(buffer, offset + layersBytes + cells, cells);
       for (let k = 0; k < cells; k++) {
@@ -610,7 +642,6 @@ function makeMoistureView(site, scene) {
         recon.data.set([rgb[0], rgb[1], rgb[2], alpha * 255], k * 4);
       }
       recon.texture.needsUpdate = true;
-      this.setVisible(visible);
     },
   };
 }
@@ -768,7 +799,8 @@ function updateNarration(activity, time, r, inRound, story, site) {
   let roundText = '';
   if (inRound) {
     const [s, e] = story.rounds[r];
-    roundText = `${t('round')} ${r + 1} ${t('of')} ${rounds}: ${t('measuring')} (${((time - s) / 3600).toFixed(1)} h ${t('of')} ${((e - s) / 3600).toFixed((e - s) < 36000 ? 1 : 0)} h)`;
+    const what = podCount === 1 ? `${t('position')} ${r + 1} ${t('of')} ${rounds}: ${t('measuringBoth')}` : `${t('round')} ${r + 1} ${t('of')} ${rounds}: ${t('measuring')}`;
+    roundText = `${what} (${((time - s) / 3600).toFixed(1)} h ${t('of')} ${((e - s) / 3600).toFixed((e - s) < 36000 ? 1 : 0)} h)`;
   }
   el.innerHTML = `<div class="kind">${t('kinds')[kind] ?? kind}</div><div>${label(activity?.[3] ?? '')}</div>${roundText ? `<div class="muted">${roundText}</div>` : ''}`;
 }
@@ -782,16 +814,65 @@ function buildScoreboard(site, story, onClick) {
     row.addEventListener('click', () => onClick(d));
     return { row, d, index, where: placeOf(site, d) };
   });
-  board.render = () => {
-    board.innerHTML = `<h4>${t('defects')}</h4>`;
+  // Map error rows: one per layer, then the soil moisture; each with a sparkline of the error so far.
+  const errorLabels = [...site.layers.map((l) => l.name), 'moisture'];
+  const errors = errorLabels.map((name, index) => {
+    const row = document.createElement('div');
+    row.className = 'error';
+    row.innerHTML = '<span class="name"></span><span class="value"></span><canvas></canvas>';
+    return { row, name, index, canvas: row.querySelector('canvas') };
+  });
+  const render = () => {
+    board.innerHTML = `<h4>${t('mapError')}</h4>`;
+    for (const e of errors) {
+      e.row.querySelector('.name').textContent = e.name === 'moisture' ? t('moistureRms') : e.name === 'bridge_deck' ? t('layerDeck') : t('layerRoof');
+      board.appendChild(e.row);
+    }
+    const heading = document.createElement('h4');
+    heading.textContent = t('defects');
+    board.appendChild(heading);
     for (const r of rows) board.appendChild(r.row);
     const note = document.createElement('div');
     note.className = 'note';
-    note.textContent = t('scoreNote');
+    note.textContent = `${t('scoreNote')} ${t('errorNote')}`;
     board.appendChild(note);
   };
-  board.render();
-  return rows;
+  render();
+  return { rows, errors, render };
+}
+
+const SPARK_COLOUR = '#84b9f3';
+const MOISTURE_RMS_FULL = 0.1;
+function errorAt(story, row, frame) {
+  // Layer error as a fraction, or the moisture RMS in m³/m³ (null before the first neutron sample).
+  if (row.name === 'moisture') return story.errors?.moisture?.[frame]?.[0] ?? null;
+  return story.errors?.layers?.[frame]?.[row.index] ?? null;
+}
+function updateErrors(rows, story, frame) {
+  if (!story.errors) return;
+  const frames = story.frames.times_s.length;
+  for (const r of rows) {
+    const value = errorAt(story, r, frame);
+    const moisture = r.name === 'moisture';
+    r.row.querySelector('.value').textContent = value === null ? '–' : moisture ? `${value.toFixed(3)} m³/m³` : `${(value * 100).toFixed(0)} %`;
+    const ratio = Math.min(2, window.devicePixelRatio);
+    const c = r.canvas;
+    if (c.width !== c.clientWidth * ratio) { c.width = c.clientWidth * ratio; c.height = c.clientHeight * ratio; }
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    g.strokeStyle = SPARK_COLOUR; g.lineWidth = 1.5 * ratio; g.lineJoin = 'round';
+    g.beginPath();
+    let started = false;
+    const step = Math.max(1, Math.floor(frames / c.width));
+    for (let k = 0; k <= frame; k += step) {
+      const v = errorAt(story, r, k);
+      if (v === null) continue;
+      const x = (k / Math.max(1, frames - 1)) * c.width;
+      const y = c.height - 1 - Math.min(1, moisture ? v / MOISTURE_RMS_FULL : v) * (c.height - 2);
+      if (started) g.lineTo(x, y); else { g.moveTo(x, y); started = true; }
+    }
+    g.stroke();
+  }
 }
 
 function placeOf(site, d) {
@@ -819,18 +900,17 @@ function updateScoreboard(rows, story, frame, time) {
 }
 
 function buildLegend(site) {
-  const legend = document.getElementById('legend');
   const stops = (fn, n = 9) => Array.from({ length: n }, (_, i) => css(fn(i / (n - 1)))).join(',');
-  const gold = state.mode === 'gold';
   const div = `linear-gradient(90deg, ${stops((f) => diverging(f * 2 - 1))})`;
   const seq = `linear-gradient(90deg, ${stops(sequential)})`;
-  legend.innerHTML = `
-    <div class="row"><div>${gold ? t('goldMass') : t('excess')}</div><div class="bar" style="background:${div}"></div>
-      <div class="ticks"><span>${gold ? `+${GOLD_FULL_KG_M2}` : `−${EXCESS_FULL * 100}%`} · ${t('moreMaterial')}</span><span>${t('lessMaterial')} · ${gold ? `−${GOLD_FULL_KG_M2}` : `+${EXCESS_FULL * 100}%`}</span></div></div>
-    <div class="row"><div>${t('moisture')}</div><div class="bar" style="background:${seq}"></div>
+  const moisture = `<div class="row"><div>${t('moisture')}</div><div class="bar" style="background:${seq}"></div>
       <div class="ticks"><span>${THETA_LOW.toFixed(2)}</span><span>${THETA_HIGH.toFixed(2)}</span></div></div>`;
-  document.getElementById('mode-hint').textContent = gold ? t('goldHint') : t('munroHint');
-  document.getElementById('scoreboard').render?.();
+  document.getElementById('legend-gold').innerHTML = `
+    <div class="row"><div>${t('goldMass')}</div><div class="bar" style="background:${div}"></div>
+      <div class="ticks"><span>+${GOLD_FULL_KG_M2} · ${t('moreMaterial')}</span><span>${t('lessMaterial')} · −${GOLD_FULL_KG_M2}</span></div></div>${moisture}`;
+  document.getElementById('legend').innerHTML = `
+    <div class="row"><div>${t('excess')}</div><div class="bar" style="background:${div}"></div>
+      <div class="ticks"><span>−${EXCESS_FULL * 100}% · ${t('moreMaterial')}</span><span>${t('lessMaterial')} · +${EXCESS_FULL * 100}%</span></div></div>${moisture}`;
 }
 
 class Timeline {
@@ -876,10 +956,6 @@ function wireControls(app, site, story) {
   max.addEventListener('input', () => { state.maxParticles = Number(max.value); document.getElementById('max-label').textContent = max.value; });
   document.getElementById('show-muons').addEventListener('change', (e) => { state.showMuons = e.target.checked; });
   document.getElementById('show-neutrons').addEventListener('change', (e) => { state.showNeutrons = e.target.checked; });
-  for (const b of document.querySelectorAll('#mode button')) b.addEventListener('click', () => {
-    document.querySelectorAll('#mode button').forEach((x) => x.classList.toggle('active', x === b));
-    state.mode = b.dataset.mode; app.refresh();
-  });
   for (const b of document.querySelectorAll('#camera button')) b.addEventListener('click', () => {
     document.querySelectorAll('#camera button').forEach((x) => x.classList.toggle('active', x === b));
     app.setCamera(b.dataset.camera);

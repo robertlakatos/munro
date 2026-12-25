@@ -389,7 +389,7 @@ def record(
     merge = PodMerge(plan, run_pods(pod_jobs(plan, backend), workers, progress))
     gold_layers = gold.layer_gold(plan.inputs.scene, plan.design, plan.layers, plan.density_grid)
     defects = gold.defects()
-    masks = [gold.layer_mask(layer, plan.density_grid) for layer in plan.layers]
+    masks = [gold.layer_mask(layer, plan.density_grid, gold.EDGE_INSET_M) for layer in plan.layers]
     raster = plan.inputs.raster
     moisture_gold = None if raster is None else gold.moisture_gold(raster, plan.moisture_grid)
     frame_times: list[float] = []

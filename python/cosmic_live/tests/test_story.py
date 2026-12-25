@@ -151,20 +151,33 @@ def test_scores(plan: site.StoryPlan) -> None:
 
 
 def test_map_error() -> None:
-    grid = GridSpec.around((-10.0, 10.0), (-10.0, 10.0), 1.0)
+    grid = GridSpec.around((-10.0, 10.0), (-10.0, 10.0), 0.5)
     mask = np.ones((grid.nx, grid.ny), dtype=bool)
     golden = np.zeros((grid.nx, grid.ny))
-    golden[8:12, 8:12] = -400.0
-    weights = np.full(golden.shape, 9.0)
-    assert gold.map_error(np.zeros_like(golden), np.zeros_like(golden), golden, mask) == 1.0  # nothing measured
+    golden[16:24, 16:24] = -400.0
+    weights = np.full(golden.shape, 400.0)  # smoothed σ = 1 / √(25 · 400) = 1 %
+    zero = np.zeros_like(golden)
+    assert gold.map_error(zero, zero, golden, mask) == 1.0  # nothing measured
     perfect = -golden / 4000.0 * weights  # an excess of 0.1 over the void
-    assert gold.map_error(perfect, weights, golden, mask) == pytest.approx(0.0, abs=1e-12)
+    assert gold.map_error(perfect, weights, golden, mask) < 0.3  # the 3σ cut trims the smoothed edges
+    assert gold.map_error(perfect + 0.02 * weights, weights, golden, mask) == pytest.approx(
+        gold.map_error(perfect, weights, golden, mask)
+    )  # an offset of the whole map does not count
     assert gold.map_error(-perfect, weights, golden, mask) == 1.0  # the wrong sign says nothing
-    noisy = perfect + np.random.default_rng(1).normal(0.0, 0.05, golden.shape) * weights
-    assert 0.0 < gold.map_error(noisy, weights, golden, mask) < 1.0
-    assert gold.map_error(noisy, weights, np.zeros_like(golden), mask) == 0.0
+    noise = np.random.default_rng(1).normal(0.0, 1.0, golden.shape) * np.sqrt(weights)  # w·r, r ~ N(0, 1/w)
+    assert gold.map_error(noise, weights, golden, mask) > 0.95  # noise alone stays below 3σ
+    assert gold.map_error(perfect + noise, weights, golden, mask) < 0.5
+    assert gold.map_error(noise, weights, zero, mask) == 0.0
     assert gold.box_sum(np.ones((3, 3)), 1)[1, 1] == 9.0
     assert gold.box_sum(np.ones((3, 3)), 1)[0, 0] == 4.0
+
+
+def test_layer_mask(plan: site.StoryPlan) -> None:
+    layer = plan.layers[0]
+    full = gold.layer_mask(layer, plan.density_grid)
+    inner = gold.layer_mask(layer, plan.density_grid, gold.EDGE_INSET_M)
+    assert inner.sum() < full.sum()
+    assert not (inner & ~full).any()
 
 
 def test_moisture_gold_and_error(plan: site.StoryPlan) -> None:

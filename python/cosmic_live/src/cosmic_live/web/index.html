@@ -12,6 +12,7 @@
 <body>
   <header>
     <div class="brand">Munro <span data-i18n="subtitle">muon and neutron site survey</span></div>
+    <div class="pods muted" id="pods-label"></div>
     <div class="clock">
       <div><span data-i18n="realTime">Real time elapsed</span> <strong id="real-time">0 d 00:00</strong></div>
       <div class="muted"><span data-i18n="playback">Playback</span> <span id="speed-label">1 s = 1 h</span></div>
@@ -30,11 +31,21 @@
       <div class="badge" id="neutron-note" data-i18n="neutronNote">Neutron paths are illustrative; their number follows the measured rate.</div>
     </section>
     <section class="panel" id="munro-panel">
-      <div class="panel-title"><span data-i18n="munroTitle">What Munro sees</span>
-        <span class="muted" id="mode-hint" data-i18n="munroHint">maps reconstructed from the raw detector data only</span></div>
-      <div class="viewport" id="munro"></div>
-      <div class="legend" id="legend"></div>
-      <div class="scoreboard" id="scoreboard"></div>
+      <div class="split">
+        <div class="pane">
+          <div class="panel-title"><span data-i18n="goldTitle">Reference: the truth</span>
+            <span class="muted" data-i18n="goldHint">the real defects and soil moisture, for comparison only</span></div>
+          <div class="viewport" id="gold"></div>
+          <div class="legend" id="legend-gold"></div>
+        </div>
+        <div class="pane">
+          <div class="panel-title"><span data-i18n="munroTitle">What Munro sees</span>
+            <span class="muted" data-i18n="munroHint">maps reconstructed from the raw detector data only</span></div>
+          <div class="viewport" id="munro"></div>
+          <div class="legend" id="legend"></div>
+          <div class="scoreboard" id="scoreboard"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -63,10 +74,6 @@
       <label><input type="checkbox" id="layer-1" checked> <span data-i18n="layerRoof">Garage roof</span></label>
       <label><input type="checkbox" id="layer-moisture" checked> <span data-i18n="layerMoisture">Soil moisture</span></label>
       <span class="sep"></span>
-      <div class="segmented" id="mode">
-        <button data-mode="recon" class="active" data-i18n="modeRecon">Munro's map</button>
-        <button data-mode="gold" data-i18n="modeGold">Gold (truth)</button>
-      </div>
       <label><input type="checkbox" id="show-outlines"> <span data-i18n="outlines">Truth outlines</span></label>
       <span class="sep"></span>
       <div class="segmented" id="camera">

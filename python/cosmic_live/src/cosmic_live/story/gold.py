@@ -40,6 +40,9 @@ TERRAIN_SUFFIX: Final = "/terrain"
 #: Smoothing of the layer maps before they are compared with the gold: a box of this many cells on each
 #: side, the same as the player's display smoothing (``web/app.js`` SMOOTH_CELLS).
 SMOOTH_CELLS: Final = 2
+#: The map error leaves out this band along a layer's edges, where rays leaving through the side faces
+#: bias the map by a few per cent (``docs/guides/story_demo.md``, "Reading the maps").
+EDGE_INSET_M: Final = 1.0
 #: Raster samples per moisture-map cell side for the cell means of the moisture gold.
 MOISTURE_SAMPLES_PER_SIDE: Final = 10
 
@@ -135,29 +138,44 @@ def box_sum(values: FloatArray, cells: int = SMOOTH_CELLS) -> FloatArray:
     return total
 
 
-def layer_mask(layer: Layer, grid: GridSpec) -> npt.NDArray[np.bool_]:
-    """Cells whose centre lies inside the layer's horizontal outline."""
+def layer_mask(layer: Layer, grid: GridSpec, inset_m: float = 0.0) -> npt.NDArray[np.bool_]:
+    """Cells whose centre lies inside the layer's horizontal outline shrunk by ``inset_m`` on every side."""
     cx, cy = grid.centres()
     low, high = layer.survey.low_m, layer.survey.high_m
-    return (cx >= low[0]) & (cx <= high[0]) & (cy >= low[1]) & (cy <= high[1])
+    return (cx >= low[0] + inset_m) & (cx <= high[0] - inset_m) & (cy >= low[1] + inset_m) & (cy <= high[1] - inset_m)
 
 
 def map_error(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt.NDArray[np.bool_]) -> float:
-    """Relative distance of one layer map from its gold: min over a ≤ 0 of ‖g − a·v‖ / ‖g‖ inside ``mask``.
+    """Relative distance of the confident part of a layer map from its gold, inside ``mask`` (Q60).
 
-    v is the map smoothed like the display (box-summed Σ w·r over box-summed Σ w; 0 where nothing was
-    measured), g the gold smoothed by the same box. The scale a turns the map's transmission excess into
-    kg/m²; it is fitted, because the map is not calibrated in kg/m², and kept ≤ 0, because missing material
-    lets more muons through. 1 means the map says nothing about the gold (as at the start), 0 a perfect
-    match of the shape. A layer without any gold structure has error 0.
+    1. v: the map smoothed like the display (box-summed Σ w·r over box-summed Σ w; 0 where nothing was
+       measured) minus its weighted mean over the mask. The zero of the map is not calibrated: a design
+       model that is slightly off shifts the whole map.
+    2. Only cells where v is significant, |v|·√(box-summed Σ w) ≥ :data:`DETECTION_SIGMA`, are kept; the
+       others are set to 0. The statistical noise of a ten-day map (about 0.5 % per smoothed cell) spread
+       over a whole deck would otherwise outweigh defects that cover a few square metres.
+    3. g: the gold smoothed by the same box. The error is min over a ≤ 0 of ‖g − a·v‖ / ‖g‖: a turns the
+       transmission excess into kg/m² (the map is not calibrated in kg/m²) and stays ≤ 0, because missing
+       material lets more muons through.
+
+    1 means the map says nothing about the gold (as at the start), 0 a perfect match of the shape. A
+    single scale for all defects and defects the map cannot see keep it well above 0. A layer without
+    any gold structure has error 0.
     """
     summed = box_sum(weights)
-    value = np.divide(box_sum(sums), summed, out=np.zeros_like(summed), where=summed > 0.0)[mask]
+    total = float(weights[mask].sum())
+    offset = float(sums[mask].sum()) / total if total > 0.0 else 0.0
+    measured = summed > 0.0
+    value = np.divide(box_sum(sums), summed, out=np.zeros_like(summed), where=measured) - np.where(
+        measured, offset, 0.0
+    )
+    confident = np.abs(value) * np.sqrt(summed) >= DETECTION_SIGMA
+    kept = np.where(confident, value, 0.0)[mask]
     target = box_sum(gold)[mask]
     gg = float(target @ target)
     if gg == 0.0:
         return 0.0
-    gv, vv = float(target @ value), float(value @ value)
+    gv, vv = float(target @ kept), float(kept @ kept)
     scale = min(0.0, gv / vv) if vv > 0.0 else 0.0
     residual = gg - 2.0 * scale * gv + scale * scale * vv
     return float(np.sqrt(max(0.0, residual) / gg))
