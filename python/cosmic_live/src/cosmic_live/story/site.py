@@ -55,8 +55,8 @@ POD_CLEARANCE_M: Final = 0.10
 DEPOT_M: Final = (-6.0, -14.0)
 
 # --- Park survey ----------------------------------------------------------------------------------------
-PARK_HALF_WIDTH_M: Final = 175.0
-PARK_STOP_SPACING_M: Final = 50.0
+PARK_HALF_WIDTH_M: Final = 87.5
+PARK_STOP_SPACING_M: Final = 25.0
 PARK_STOP_H: Final = 2.0
 #: Corners of the survey loop: the structures' footprint widened by this margin.
 SURVEY_MARGIN_M: Final = 4.0
@@ -64,8 +64,8 @@ SURVEY_MARGIN_M: Final = 4.0
 # --- Maps -----------------------------------------------------------------------------------------------
 DENSITY_CELL_M: Final = 0.25
 DENSITY_MARGIN_M: Final = 3.0
-MOISTURE_CELL_M: Final = 20.0
-MOISTURE_HALF_WIDTH_M: Final = 200.0
+MOISTURE_CELL_M: Final = 10.0
+MOISTURE_HALF_WIDTH_M: Final = 100.0
 #: The imaged structures, in drawing order: (prim name, label).
 LAYER_PRIMS: Final = (("bridge_deck", "Bridge deck"), ("garage_roof", "Garage roof"))
 

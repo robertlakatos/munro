@@ -14,11 +14,13 @@ from cosmic_analysis.mapping import (
     MoistureMapper,
     SoilCalibration,
     StructureSurvey,
+    cell_shielding,
     uniform_residual,
 )
 from cosmic_analysis.telescope import MAX_OFFSET, OFFSETS, SEPARATION_M, TransmissionHistogram
 from cosmic_core.channels import BAR_WIDTH_M
 from cosmic_emulator.models import neutron
+from cosmic_emulator.shielding import ShieldingRaster
 
 CAL = SoilCalibration(
     n0_counts_per_hour=1000.0, reference_pressure_pa=101325.0, bulk_density_kg_m3=1400.0, lattice_water_kg_kg=0.02
@@ -171,3 +173,43 @@ def test_rays_leaving_the_structure_sideways_are_ignored() -> None:
     _, weight_beside = beside.relative_map()
     assert np.any(weight_beside > 0.0)
     assert not np.any(weight_beside[xs > slab.high_m[0]] > 0.0)
+
+
+def test_design_shielding_keeps_a_shielded_pod_from_reading_wet() -> None:
+    """Under a structure the counts fall by the footprint mean of S; the corrected mapper still reads θ (§4.8)."""
+    grid = GridSpec.around((-100.0, 100.0), (-100.0, 100.0), 10.0)
+    x, y = grid.centres()
+    shielding = np.where((np.abs(x) < 20.0) & (np.abs(y) < 10.0), 0.4, 1.0)
+    theta, exposure_s = 0.15, 1000.0
+    plain = MoistureMapper(grid, CAL)
+    corrected = MoistureMapper(grid, CAL, shielding=shielding)
+    humidity = HUMIDITY_G_M3
+    weight = corrected.cell_weights(0.0, 0.0, humidity, theta, PRESSURE_PA / 100.0)
+    total = neutron.cumulative_weight(neutron.R_MAX_M, humidity, theta, PRESSURE_PA / 100.0, 0.0, intervals=64)
+    footprint_mean = 1.0 - float(np.sum(weight * (1.0 - shielding))) / total
+    assert 0.4 < footprint_mean < 1.0
+    for mapper in (plain, corrected):
+        mapper.add(
+            0.0,
+            0.0,
+            counts=_counts_for(theta, exposure_s) * footprint_mean,
+            exposure_s=exposure_s,
+            pressure_pa=PRESSURE_PA,
+            humidity_g_m3=humidity,
+            module_height_m=0.5,
+        )
+    centre = (grid.nx // 2, grid.ny // 2)
+    assert corrected.moisture_m3_m3()[centre] == pytest.approx(theta, abs=0.005)
+    assert plain.moisture_m3_m3()[centre] > theta + 0.05
+    assert corrected.exposure_s[centre] < plain.exposure_s[centre]  # the shielded soil weighs less
+
+
+def test_cell_shielding() -> None:
+    grid = GridSpec.around((0.0, 20.0), (0.0, 10.0), 10.0)
+    assert cell_shielding(grid, None) is None
+    raster = ShieldingRaster((0.0, 0.0), 1.0, np.where(np.arange(21)[:, None] <= 10, 0.5, 1.0) * np.ones((21, 11)))
+    means = cell_shielding(grid, raster)
+    assert means is not None
+    assert means.shape == (2, 1)
+    assert means[0, 0] == pytest.approx(0.5)
+    assert 0.5 < means[1, 0] <= 1.0

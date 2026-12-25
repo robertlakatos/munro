@@ -41,6 +41,7 @@ from cosmic_analysis.telescope import (
 )
 from cosmic_core.channels import BAR_WIDTH_M
 from cosmic_emulator.models import neutron
+from cosmic_emulator.shielding import ShieldingRaster
 
 SECONDS_PER_HOUR: Final = 3600.0
 PA_PER_HPA: Final = 100.0
@@ -61,6 +62,8 @@ MIN_FIT_CELLS: Final = 3
 # QUESTION(Q52): uniform-overburden fit over the rays through the surveyed structure box; back-projection.
 #: Exposure below which a pose is not a measurement position (e.g. a pod moving on the carrier): one hour.
 MIN_POSITION_EXPOSURE_S: Final = 3600.0
+#: Samples of the shielding raster per cell side for the cell mean of S (§4.8).
+SHIELDING_SAMPLES_PER_SIDE: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +91,20 @@ class GridSpec:
         return x, y
 
 
+def cell_shielding(grid: GridSpec, raster: ShieldingRaster | None) -> FloatArray | None:
+    """Mean shielding factor S of every cell (§4.8), from samples on a regular sub-grid; None without a raster."""
+    if raster is None:
+        return None
+    k = SHIELDING_SAMPLES_PER_SIDE
+    offsets = (np.arange(k) + 0.5) / k * grid.cell_m
+    xs = (grid.origin_x_m + np.arange(grid.nx)[:, None] * grid.cell_m + offsets[None, :]).ravel()
+    ys = (grid.origin_y_m + np.arange(grid.ny)[:, None] * grid.cell_m + offsets[None, :]).ravel()
+    x, y = np.meshgrid(xs, ys, indexing="ij")
+    samples = raster.at(x, y).reshape(grid.nx, k, grid.ny, k)
+    result: FloatArray = samples.mean(axis=(1, 3))
+    return result
+
+
 @dataclass(frozen=True, slots=True)
 class SoilCalibration:
     """Site and detector calibration used by the moisture inversion."""
@@ -105,6 +122,8 @@ class MoistureMapper:
 
     grid: GridSpec
     calibration: SoilCalibration
+    shielding: FloatArray | None = None
+    """Mean shielding factor of every cell from the as-designed structures (§4.8, :func:`cell_shielding`)."""
     counts: FloatArray = field(init=False)
     exposure_s: FloatArray = field(init=False)
     observations: int = 0
@@ -134,21 +153,38 @@ class MoistureMapper:
         humidity = float(np.clip(humidity_g_m3, *FOOTPRINT_HUMIDITY_RANGE_G_M3))
         pressure_hpa = pressure_pa / PA_PER_HPA
         theta = FOOTPRINT_START_M3_M3
-        weight = self.cell_weights(x_m, y_m, humidity, theta, pressure_hpa)
+        weight, shielded = self._shielded(
+            humidity, theta, pressure_hpa, self.cell_weights(x_m, y_m, humidity, theta, pressure_hpa)
+        )
         module_cell = np.unravel_index(int(np.argmax(weight)), weight.shape)
         # W_r depends on the moisture of the footprint itself: iterate it against the map's estimate at the
         # module, as the forward model iterates the footprint average (§4.3).
         for _ in range(FOOTPRINT_ITERATIONS):
-            trial = self._invert(self.counts + weight * counts / correction, self.exposure_s + weight * exposure_s)[
-                module_cell
-            ]
+            rate = counts / (correction * shielded)
+            trial = self._invert(self.counts + weight * rate, self.exposure_s + weight * exposure_s)[module_cell]
             if not np.isfinite(trial):
                 break
             theta = float(np.clip(trial, *FOOTPRINT_MOISTURE_RANGE_M3_M3))
-            weight = self.cell_weights(x_m, y_m, humidity, theta, pressure_hpa)
-        self.counts += weight * counts / correction
+            weight, shielded = self._shielded(
+                humidity, theta, pressure_hpa, self.cell_weights(x_m, y_m, humidity, theta, pressure_hpa)
+            )
+        self.counts += weight * counts / (correction * shielded)
         self.exposure_s += weight * exposure_s
         self.observations += 1
+
+    def _shielded(
+        self, humidity_g_m3: float, soil_moisture_m3_m3: float, pressure_hpa: float, weight: FloatArray
+    ) -> tuple[FloatArray, float]:
+        """Cell weights times S, and the footprint mean of S (§4.8).
+
+        S = 1 outside the grid, so the footprint mean is 1 − Σ w (1 − S) / ∫₀^R_max W_r dr over the grid.
+        """
+        if self.shielding is None:
+            return weight, 1.0
+        total = neutron.cumulative_weight(
+            neutron.R_MAX_M, humidity_g_m3, soil_moisture_m3_m3, pressure_hpa, 0.0, intervals=CELL_WEIGHT_INTERVALS
+        )
+        return weight * self.shielding, 1.0 - float(np.sum(weight * (1.0 - self.shielding))) / total
 
     def cell_weights(
         self, x_m: float, y_m: float, humidity_g_m3: float, soil_moisture_m3_m3: float, pressure_hpa: float

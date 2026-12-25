@@ -1,5 +1,5 @@
 # cosmic_environment.yaml - interface version 0.3.0
-# Test scene bridge_garage_park: Story demo site (T14): a 36 m bridge deck over a parking garage that sticks out to the south, eight defects in deck and roof (two stacked), in a 400 m park of varied soil moisture; four imaging pods and one neutron pod.
+# Test scene bridge_garage_park: Story demo site (T14): a 36 m bridge deck over a parking garage that sticks out to the south, eight defects in deck and roof (two stacked), in a 200 m park of varied soil moisture with wet soil under the bridge; four imaging pods and one neutron pod.
 interface_version: "0.3.0"
 
 site:

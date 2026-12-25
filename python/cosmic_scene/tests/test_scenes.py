@@ -162,5 +162,7 @@ def test_story_site_park_raster(repo_root: Path) -> None:
         scenes.PARK_DRY_M3_M3,
         scenes.PARK_STREAM_M3_M3,
         scenes.PARK_MEADOW_M3_M3,
+        scenes.PARK_UNDER_BRIDGE_M3_M3,
     }
     assert values == {round(v, 6) for v in expected}
+    assert raster.vwc_m3_m3.shape[0] * raster.resolution_m == scenes.SITE_TERRAIN_SIZE_M
