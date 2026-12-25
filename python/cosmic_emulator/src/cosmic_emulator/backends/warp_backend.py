@@ -120,7 +120,9 @@ class WarpBackend:
             raise ValueError(f"unknown rng mode {rng!r}; allowed {RNG_MODES}")
         if device not in DEVICES:
             raise ValueError(f"unknown device {device!r}; allowed {DEVICES}")
-        wp.config.quiet = True
+        wp.config.quiet = True  # Warp before 1.20
+        if hasattr(wp, "LOG_WARNING"):  # Warp 1.20 replaced `quiet` with a log level
+            wp.config.log_level = wp.LOG_WARNING
         wp.init()
         if device == "auto":
             device = "cuda" if wp.is_cuda_available() else "cpu"

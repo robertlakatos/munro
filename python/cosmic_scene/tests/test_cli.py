@@ -8,7 +8,7 @@ import pytest
 import trimesh
 from pxr import Sdf
 
-from cosmic_scene import cli, materials
+from cosmic_scene import cli, materials, scenes
 
 
 def test_check_scenes(repo_root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -48,7 +48,7 @@ def test_build_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert (tmp_path / "scenes" / "crowd" / "scene.usda").is_file()
     out = capsys.readouterr().out
     assert "pod mass" in out
-    assert "wrote 9 scenes" in out
+    assert f"wrote {len(scenes.SCENES)} scenes" in out
 
 
 def test_usage_error() -> None:

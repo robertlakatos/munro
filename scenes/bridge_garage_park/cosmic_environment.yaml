@@ -1,0 +1,41 @@
+# cosmic_environment.yaml - interface version 0.3.0
+# Test scene bridge_garage_park: Story demo site (T14): a 36 m bridge deck over a parking garage that sticks out to the south, eight defects in deck and roof (two stacked), in a 400 m park of varied soil moisture; four imaging pods and one neutron pod.
+interface_version: "0.3.0"
+
+site:
+  latitude_deg: 47.5
+  longitude_deg: 19.0
+  altitude_m: 150.0
+  reference_pressure_pa: 101325.0
+
+atmosphere:
+  pressure_pa: 101325.0
+  temperature_c: 15.0
+  absolute_humidity_g_m3: 8.0
+
+capsules:
+  - capsule_id: "c01"
+  - capsule_id: "c02"
+  - capsule_id: "c03"
+  - capsule_id: "c04"
+  - capsule_id: "c05"
+
+cosmic_ray:
+  intensity_scale: 1.0
+  muon_generator: "ecomug_sea_level"
+  muon_theta_max_deg: 80.0
+  muon_energy_min_gev: 0.1
+  muon_energy_max_gev: 1000.0
+
+neutron:
+  kernel_table: "tables/neutron_kernel_v0.h5"
+  n0_counts_per_hour: 1000.0     # placeholder, needs_measurement
+
+muon_detector:
+  response_table: "tables/muon_response_v0.h5"
+  energy_threshold_table: "tables/muon_emin_v0.h5"
+
+simulation:
+  time_acceleration: 100.0
+  rng_seed: 20261123
+  deterministic: true

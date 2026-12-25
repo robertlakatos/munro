@@ -226,6 +226,27 @@ def test_determinism_and_stream_independence(inputs_for: Callable[[str], Inputs]
     assert sampled(first)[:10] != sampled(first, "c02")[:10]
 
 
+def test_truth_off_and_split_capsules_keep_the_records(inputs_for: Callable[[str], Inputs]) -> None:
+    """Without truth, and with the capsules split over two emulators, every other record is unchanged (T14)."""
+    inputs = inputs_for("slab_void")
+    config = dataclasses.replace(inputs.config, capsules=inputs.config.capsules[:2])
+    inputs = dataclasses.replace(inputs, config=config)
+    poses = {"c01": Pose((0.0, 0.0, 0.0)), "c02": Pose((1.0, 0.0, 0.0))}
+    full = run(build_emulator(inputs), poses, 1.0)
+    split = [run(build_emulator(inputs, active={capsule}, truth=False), poses, 1.0) for capsule in poses]
+
+    def kept(messages: list[records.Message], capsule: str) -> list[records.Message]:
+        return [m for m in messages if m.topic.startswith(f"/{capsule}/") and "/sim/truth/" not in m.topic]
+
+    assert any("/sim/truth/" in m.topic for m in full)
+    for capsule, messages in zip(poses, split, strict=True):
+        assert kept(messages, capsule)
+        assert messages == kept(messages, capsule)  # only its own records, and no truth
+        assert messages == kept(full, capsule)
+    with pytest.raises(ValueError, match="active capsules"):
+        build_emulator(inputs, active={"c09"})
+
+
 def test_moving_scene_objects(inputs_for: Callable[[str], Inputs]) -> None:
     """Moving the slab and its columns away (object_poses) restores the open-sky rate under the slab."""
     inputs = inputs_for("slab")

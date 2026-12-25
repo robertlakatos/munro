@@ -87,6 +87,11 @@ REQUIRED_PATHS: tuple[str, ...] = (
     "python/cosmic_live/layouts/live_imaging.json",
     "python/cosmic_live/layouts/live_field.json",
     "docs/guides/live_demo.md",
+    "docs/guides/story_demo.md",
+    "scenes/bridge_garage_park/scene.usda",
+    "assets/munro_carrier_v0/munro_carrier_v0.glb",
+    "python/cosmic_live/src/cosmic_live/web/index.html",
+    "python/cosmic_live/src/cosmic_live/web/vendor/three/LICENSE",
 )
 
 # Top-level entries allowed by the target layout (CLAUDE.md section 4) plus

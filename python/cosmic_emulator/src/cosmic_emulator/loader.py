@@ -7,7 +7,7 @@ file, then under ``tables_root`` (QUESTIONS.md Q30). The pod asset is looked up 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -106,8 +106,24 @@ def load_inputs(
     return Inputs(config, config_path, scene, tables, pod_prims, raster)
 
 
-def build_emulator(inputs: Inputs, backend: Backend | None = None) -> Emulator:
-    """Create the emulator from loaded inputs (on the reference backend unless one is given, T09)."""
+def build_emulator(
+    inputs: Inputs,
+    backend: Backend | None = None,
+    *,
+    active: Collection[str] | None = None,
+    truth: bool = True,
+) -> Emulator:
+    """Create the emulator from loaded inputs (on the reference backend unless one is given, T09).
+
+    ``active`` and ``truth`` are passed to :class:`Emulator`.
+    """
     return Emulator(
-        inputs.config, inputs.scene, inputs.tables, pod_prims=inputs.pod_prims, raster=inputs.raster, backend=backend
+        inputs.config,
+        inputs.scene,
+        inputs.tables,
+        pod_prims=inputs.pod_prims,
+        raster=inputs.raster,
+        backend=backend,
+        active=active,
+        truth=truth,
     )
