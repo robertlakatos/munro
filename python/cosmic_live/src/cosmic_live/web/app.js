@@ -16,8 +16,8 @@ const TEXT = {
     munroTitle: 'What Munro sees', munroHint: 'maps reconstructed from the raw detector data only',
     goldTitle: 'Reference: the truth', goldHint: 'the real defects and soil moisture, for comparison only', neutronNote:
       'Neutron paths are illustrative; their number follows the measured rate. Muon directions come from detected events.',
-    mapError: 'Map error against the reference', moistureRms: 'Soil moisture (RMS)', errorNote:
-      'Layer error: 100 % = the map says nothing yet, 0 % = it matches the reference in shape.',
+    mapError: 'Agreement with the reference', moistureRms: 'Soil moisture (RMS error)', errorNote:
+      'Layer overlap (IoU): cells the map flags at ≥ 3σ that are defect cells of the reference, over the cells either of them marks; 100 % = exact match.',
     podsMany: (n) => `${n} pods: ${n - 1} imaging + 1 neutron`, podsOne: '1 pod: stays on the deck, measures muons and neutrons',
     position: 'Position',
     speedAuto: 'Auto speed', muons: 'Muons', neutrons: 'Neutrons', maxParticles: 'Max per second',
@@ -42,8 +42,8 @@ const TEXT = {
     munroTitle: 'Amit a Munro lát', munroHint: 'csak a nyers detektoradatokból rekonstruált térképek',
     goldTitle: 'Referencia: a valóság', goldHint: 'a valódi hibák és talajnedvesség, csak összehasonlításhoz', neutronNote:
       'A neutronpályák szemléltetők, a számuk a mért rátát követi. A müonirányok detektált eseményekből jönnek.',
-    mapError: 'Térképhiba a referenciához képest', moistureRms: 'Talajnedvesség (RMS)', errorNote:
-      'Rétegek hibája: 100 % = a térkép még semmit sem mutat, 0 % = alakra egyezik a referenciával.',
+    mapError: 'Egyezés a referenciával', moistureRms: 'Talajnedvesség (RMS-hiba)', errorNote:
+      'Rétegek átfedése (IoU): a térkép ≥ 3σ-s cellái közül a referencia hibacelláira esők aránya a kettő közül bármelyik által jelölt cellákhoz képest; 100 % = pontos egyezés.',
     podsMany: (n) => `${n} pod: ${n - 1} képalkotó + 1 neutron`, podsOne: '1 pod: a fedélzeten marad, müont és neutront mér',
     position: 'Mérési pont',
     speedAuto: 'Automatikus', muons: 'Müonok', neutrons: 'Neutronok', maxParticles: 'Max. darab/s',
@@ -832,7 +832,7 @@ function buildScoreboard(site, story, onClick) {
   const render = () => {
     board.innerHTML = `<h4>${t('mapError')}</h4>`;
     for (const e of errors) {
-      e.row.querySelector('.name').textContent = e.name === 'moisture' ? t('moistureRms') : e.name === 'bridge_deck' ? t('layerDeck') : t('layerRoof');
+      e.row.querySelector('.name').textContent = e.name === 'moisture' ? t('moistureRms') : `${e.name === 'bridge_deck' ? t('layerDeck') : t('layerRoof')} (IoU)`;
       board.appendChild(e.row);
     }
     const heading = document.createElement('h4');
@@ -853,12 +853,12 @@ function buildScoreboard(site, story, onClick) {
 const SPARK_COLOUR = '#84b9f3';
 const MOISTURE_RMS_FULL = 0.1;
 function errorAt(story, row, frame) {
-  // Layer error as a fraction, or the moisture RMS in m³/m³ (null before the first neutron sample).
-  if (row.name === 'moisture') return story.errors?.moisture?.[frame]?.[0] ?? null;
-  return story.errors?.layers?.[frame]?.[row.index] ?? null;
+  // Layer overlap (IoU) as a fraction, or the moisture RMS in m³/m³ (null before the first neutron sample).
+  if (row.name === 'moisture') return story.accuracy?.moisture_rms?.[frame]?.[0] ?? null;
+  return story.accuracy?.layer_overlap?.[frame]?.[row.index] ?? null;
 }
 function updateErrors(rows, story, frame) {
-  if (!story.errors) return;
+  if (!story.accuracy) return;
   const frames = story.frames.times_s.length;
   for (const r of rows) {
     const value = errorAt(story, r, frame);

@@ -150,24 +150,27 @@ def test_scores(plan: site.StoryPlan) -> None:
     assert nothing.significance == 0.0
 
 
-def test_map_error() -> None:
+def test_map_overlap() -> None:
     grid = GridSpec.around((-10.0, 10.0), (-10.0, 10.0), 0.5)
     mask = np.ones((grid.nx, grid.ny), dtype=bool)
     golden = np.zeros((grid.nx, grid.ny))
-    golden[16:24, 16:24] = -400.0
+    golden[16:24, 16:24] = -400.0  # a void: 64 cells
+    golden[30:34, 30:34] = 300.0  # a steel plate: 16 cells
     weights = np.full(golden.shape, 400.0)  # smoothed σ = 1 / √(25 · 400) = 1 %
     zero = np.zeros_like(golden)
-    assert gold.map_error(zero, zero, golden, mask) == 1.0  # nothing measured
-    perfect = -golden / 4000.0 * weights  # an excess of 0.1 over the void
-    assert gold.map_error(perfect, weights, golden, mask) < 0.3  # the 3σ cut trims the smoothed edges
-    assert gold.map_error(perfect + 0.02 * weights, weights, golden, mask) == pytest.approx(
-        gold.map_error(perfect, weights, golden, mask)
-    )  # an offset of the whole map does not count
-    assert gold.map_error(-perfect, weights, golden, mask) == 1.0  # the wrong sign says nothing
+    assert gold.map_overlap(zero, zero, golden, mask) == 0.0  # nothing measured
+    assert gold.map_overlap(zero, zero, zero, mask) == 1.0  # nothing to find, nothing flagged
+    exact = np.where(golden < 0.0, 0.5, np.where(golden > 0.0, -0.5, 0.0)) * weights  # ±50 %
+    # a 50 % excess spreads 2 cells around each defect at ≥ 3σ: those cells count in the union only
+    overlap = gold.map_overlap(exact, weights, golden, mask)
+    assert 0.0 < overlap < 1.0
+    assert gold.map_overlap(exact + 0.02 * weights, weights, golden, mask) == pytest.approx(overlap, abs=0.05)
+    assert gold.map_overlap(-exact, weights, golden, mask) == 0.0  # the wrong sign flags no defect cell
     noise = np.random.default_rng(1).normal(0.0, 1.0, golden.shape) * np.sqrt(weights)  # w·r, r ~ N(0, 1/w)
-    assert gold.map_error(noise, weights, golden, mask) > 0.95  # noise alone stays below 3σ
-    assert gold.map_error(perfect + noise, weights, golden, mask) < 0.5
-    assert gold.map_error(noise, weights, zero, mask) == 0.0
+    assert gold.map_overlap(noise, weights, golden, mask) < 0.05  # noise alone stays below 3σ
+    void_only = np.where(golden < 0.0, 0.05, 0.0) * weights  # 5 %: only the void's centre passes 3σ
+    seen = gold.map_overlap(void_only, weights, golden, mask)
+    assert 0.0 < seen <= 64 / 80
     assert gold.box_sum(np.ones((3, 3)), 1)[1, 1] == 9.0
     assert gold.box_sum(np.ones((3, 3)), 1)[0, 0] == 4.0
 
@@ -225,12 +228,12 @@ def test_recording_files(recording: tuple[site.StoryPlan, Path]) -> None:
     assert site_doc["gold"]["moisture"]["nx"] > 0
     assert site_doc["telescope"]["separation_m"] > 0.0
     assert site_doc["pods"] == plan.pods
-    errors = story["errors"]
-    assert len(errors["layers"]) == len(errors["moisture"]) == frames
-    assert errors["layers"][0] == [1.0] * len(plan.layers)  # nothing measured yet
-    assert all(0.0 <= e <= 1.0 for frame in errors["layers"] for e in frame)
-    assert errors["moisture"][0] is None
-    assert errors["moisture"][-1] is not None  # the neutron pod rode on the deck on the survey loop
+    accuracy = story["accuracy"]
+    assert len(accuracy["layer_overlap"]) == len(accuracy["moisture_rms"]) == frames
+    assert accuracy["layer_overlap"][0] == [0.0] * len(plan.layers)  # nothing measured yet
+    assert all(0.0 <= e <= 1.0 for frame in accuracy["layer_overlap"] for e in frame)
+    assert accuracy["moisture_rms"][0] is None
+    assert accuracy["moisture_rms"][-1] is not None  # the neutron pod rode on the deck on the survey loop
 
 
 def test_cache_key(repo_root: Path) -> None:

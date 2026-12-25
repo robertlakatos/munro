@@ -15,7 +15,7 @@ structures). Each pod's exposure at a position is counted from the pose stream, 
 the soil with the shielding of the design (T15, ``docs/physics_models.md`` §4.8): the robot knows the
 drawings, not the defects.
 
-Every frame also stores how far each map is from the gold (:func:`cosmic_live.story.gold.map_error`,
+Every frame also stores how well each map agrees with the gold (:func:`cosmic_live.story.gold.map_overlap`,
 :func:`cosmic_live.story.gold.moisture_error`): the recorder may read the truth for scoring, the mappers
 never do.
 
@@ -23,7 +23,7 @@ never do.
 
 - ``site.json``: the as-designed geometry, layers, grids, gold maps, defects and model paths;
 - ``story.json``: the mission (carrier and pod keys, activities, rounds, park stops), frame times, the
-  defect scores and map errors per frame, committed positions, rates and the event index;
+  defect scores, layer overlaps and moisture errors per frame, committed positions, rates and the event index;
 - ``maps.bin``: per frame, for each layer the excess (int8, ``EXCESS_STEP``) and √weight (uint8,
   ``SQRT_WEIGHT_STEP``), then the moisture (uint8, ``THETA_STEP``) and its confidence (uint8, 1/255:
   1 − exp(−footprint-weighted exposure / ``MOISTURE_EXPOSURE_SCALE_S``), an absolute display scale);
@@ -395,7 +395,7 @@ def record(
     frame_times: list[float] = []
     scores: list[list[float]] = []
     found: list[list[bool]] = []
-    layer_errors: list[list[float]] = []
+    overlaps: list[list[float]] = []
     moisture_errors: list[list[float] | None] = []
     with (out_dir / "maps.bin").open("wb") as maps:
         for frame, step in enumerate(merge.frame_steps):
@@ -416,8 +416,8 @@ def record(
             ]
             scores.append([round(s.significance, 2) for s in frame_scores])
             found.append([s.found for s in frame_scores])
-            layer_errors.append(
-                [round(gold.map_error(sums[i], weights[i], gold_layers[i], masks[i]), 4) for i in range(len(masks))]
+            overlaps.append(
+                [round(gold.map_overlap(sums[i], weights[i], gold_layers[i], masks[i]), 4) for i in range(len(masks))]
             )
             error = None if moisture_gold is None else gold.moisture_error(theta, moisture_gold)
             moisture_errors.append(None if error is None else [round(error[0], 4), round(error[1], 4)])
@@ -437,7 +437,7 @@ def record(
         **mission_document(plan.mission),
         "frames": {"times_s": frame_times, "layers": len(plan.layers)},
         "scores": {"names": [d.name for d in defects], "significance": scores, "found": found},
-        "errors": {"layers": layer_errors, "moisture": moisture_errors},
+        "accuracy": {"layer_overlap": overlaps, "moisture_rms": moisture_errors},
         "positions": merge.positions,
         "rates": {track.capsule_id: track.rates for track in merge.tracks},
         "events": {"count": len(packed), "detected": detected, "bin_s": EVENT_BIN_S * plan.time_acceleration,

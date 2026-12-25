@@ -10,8 +10,8 @@ reconstruction and used to score it; the mappers never see them (CLAUDE.md secti
 - **Moisture gold:** the scene's soil-moisture raster.
 - **Defects:** the defect list of the scene generator, with the excess a perfect map would show at each.
 - **Detection score:** the significance of the reconstruction over each defect's footprint.
-- **Map error (T15):** how far each layer map is from its gold, and the moisture map from the raster
-  (:func:`map_error`, :func:`moisture_error`; QUESTIONS.md Q60).
+- **Map accuracy (T15):** how well each layer map overlaps the defects of its gold (:func:`map_overlap`), and
+  how far the moisture map is from the raster (:func:`moisture_error`; QUESTIONS.md Q60).
 """
 
 from __future__ import annotations
@@ -43,6 +43,9 @@ SMOOTH_CELLS: Final = 2
 #: The map error leaves out this band along a layer's edges, where rays leaving through the side faces
 #: bias the map by a few per cent (``docs/guides/story_demo.md``, "Reading the maps").
 EDGE_INSET_M: Final = 1.0
+#: A cell belongs to a defect when truth and design differ by more than this areal density (the player
+#: draws the gold opaque above the same value).
+GOLD_MIN_KG_M2: Final = 4.0
 #: Raster samples per moisture-map cell side for the cell means of the moisture gold.
 MOISTURE_SAMPLES_PER_SIDE: Final = 10
 
@@ -145,23 +148,21 @@ def layer_mask(layer: Layer, grid: GridSpec, inset_m: float = 0.0) -> npt.NDArra
     return (cx >= low[0] + inset_m) & (cx <= high[0] - inset_m) & (cy >= low[1] + inset_m) & (cy <= high[1] - inset_m)
 
 
-# QUESTION(Q60): confident part (≥ 3σ) of the map, offset removed, edge band left out, one scale.
-def map_error(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt.NDArray[np.bool_]) -> float:
-    """Relative distance of the confident part of a layer map from its gold, inside ``mask`` (Q60).
+# QUESTION(Q60): overlap (IoU) of the ≥ 3σ cells of the map with the gold's defect cells, sign included.
+def map_overlap(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt.NDArray[np.bool_]) -> float:
+    """Overlap of what a layer map flags with where the defects really are, inside ``mask``: |M ∩ G| / |M ∪ G|.
 
-    1. v: the map smoothed like the display (box-summed Σ w·r over box-summed Σ w; 0 where nothing was
-       measured) minus its weighted mean over the mask. The zero of the map is not calibrated: a design
-       model that is slightly off shifts the whole map.
-    2. Only cells where v is significant, |v|·√(box-summed Σ w) ≥ :data:`DETECTION_SIGMA`, are kept; the
-       others are set to 0. The statistical noise of a ten-day map (about 0.5 % per smoothed cell) spread
-       over a whole deck would otherwise outweigh defects that cover a few square metres.
-    3. g: the gold smoothed by the same box. The error is min over a ≤ 0 of ‖g − a·v‖ / ‖g‖: a turns the
-       transmission excess into kg/m² (the map is not calibrated in kg/m²) and stays ≤ 0, because missing
-       material lets more muons through.
+    - M, the cells the map flags: the map smoothed like the display (box-summed Σ w·r over box-summed Σ w)
+      minus its weighted mean over the mask (the zero of the map is not calibrated), where it reaches
+      :data:`DETECTION_SIGMA` standard deviations (σ = 1 / √(box-summed Σ w)), the same threshold that counts
+      a defect as found. Each flagged cell carries its sign: + more muons, − fewer.
+    - G, the defect cells: where the gold differs from the design by more than :data:`GOLD_MIN_KG_M2`, with
+      the sign the map should show (+ where material is missing, − where there is extra).
+    - A cell counts in the intersection when it is in both with the same sign; in the union when it is in
+      either.
 
-    1 means the map says nothing about the gold (as at the start), 0 a perfect match of the shape. A
-    single scale for all defects and defects the map cannot see keep it well above 0. A layer without
-    any gold structure has error 0.
+    0 at the start (nothing flagged), 1 when the map flags exactly the defect cells. A layer without any
+    defect cell has overlap 1 if the map flags nothing either, else 0.
     """
     summed = box_sum(weights)
     total = float(weights[mask].sum())
@@ -170,16 +171,13 @@ def map_error(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt
     value = np.divide(box_sum(sums), summed, out=np.zeros_like(summed), where=measured) - np.where(
         measured, offset, 0.0
     )
-    confident = np.abs(value) * np.sqrt(summed) >= DETECTION_SIGMA
-    kept = np.where(confident, value, 0.0)[mask]
-    target = box_sum(gold)[mask]
-    gg = float(target @ target)
-    if gg == 0.0:
-        return 0.0
-    gv, vv = float(target @ kept), float(kept @ kept)
-    scale = min(0.0, gv / vv) if vv > 0.0 else 0.0
-    residual = gg - 2.0 * scale * gv + scale * scale * vv
-    return float(np.sqrt(max(0.0, residual) / gg))
+    significance = value * np.sqrt(summed)
+    flagged = np.where(significance >= DETECTION_SIGMA, 1, np.where(significance <= -DETECTION_SIGMA, -1, 0))[mask]
+    defect = np.where(gold <= -GOLD_MIN_KG_M2, 1, np.where(gold >= GOLD_MIN_KG_M2, -1, 0))[mask]
+    union = int(np.count_nonzero((flagged != 0) | (defect != 0)))
+    if union == 0:
+        return 1.0
+    return int(np.count_nonzero((flagged == defect) & (flagged != 0))) / union
 
 
 def moisture_gold(raster: MoistureRaster, grid: GridSpec) -> FloatArray:
