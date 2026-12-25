@@ -9,14 +9,21 @@ positions still being measured. It also keeps a small sample of the detected muo
 offsets give the directions the browser draws) and the rates of every housekeeping message.
 
 The muon maps use every imaging position. The moisture map uses the neutron pod only, while it rides on the
-carrier's deck (``pods.SURVEY_MIN_Z_M``): that is the park survey. Each pod's exposure at a position is
-counted from the pose stream, step by step (:meth:`cosmic_live.story.pods.PodRun.histogram`).
+carrier's deck (``pods.SURVEY_MIN_Z_M``): that is the park survey (with one pod, also its stops under the
+structures). Each pod's exposure at a position is counted from the pose stream, step by step
+(:meth:`cosmic_live.story.pods.PodRun.histogram`). The moisture mapper corrects for the structures above
+the soil with the shielding of the design (T15, ``docs/physics_models.md`` §4.8): the robot knows the
+drawings, not the defects.
+
+Every frame also stores how far each map is from the gold (:func:`cosmic_live.story.gold.map_error`,
+:func:`cosmic_live.story.gold.moisture_error`): the recorder may read the truth for scoring, the mappers
+never do.
 
 **Output** (one directory, read by :mod:`cosmic_live.story.server` and ``web/app.js``):
 
 - ``site.json``: the as-designed geometry, layers, grids, gold maps, defects and model paths;
 - ``story.json``: the mission (carrier and pod keys, activities, rounds, park stops), frame times, the
-  defect scores per frame, committed positions, rates and the event index;
+  defect scores and map errors per frame, committed positions, rates and the event index;
 - ``maps.bin``: per frame, for each layer the excess (int8, ``EXCESS_STEP``) and √weight (uint8,
   ``SQRT_WEIGHT_STEP``), then the moisture (uint8, ``THETA_STEP``) and its confidence (uint8, 1/255:
   1 − exp(−footprint-weighted exposure / ``MOISTURE_EXPOSURE_SCALE_S``), an absolute display scale);
@@ -44,11 +51,12 @@ from typing import Any, Final
 import numpy as np
 import numpy.typing as npt
 
-from cosmic_analysis.layers import DesignExpectation, LayeredDensityMapper
-from cosmic_analysis.mapping import GridSpec, MoistureMapper
+from cosmic_analysis.layers import DesignExpectation, LayeredDensityMapper, design_solids
+from cosmic_analysis.mapping import GridSpec, MoistureMapper, cell_shielding
 from cosmic_analysis.telescope import SEPARATION_M
 from cosmic_analysis.viewer import DEFAULT_MIN_EXPECTED
 from cosmic_core.channels import BAR_WIDTH_M
+from cosmic_emulator.shielding import shielding_raster
 from cosmic_live.story import gold, pods, site
 from cosmic_live.story.pods import (
     DECIMALS,
@@ -66,7 +74,7 @@ from cosmic_planner import mission as missions
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
 
-RECORDING_FORMAT: Final = 1
+RECORDING_FORMAT: Final = 2
 NS_PER_S: Final = 1_000_000_000
 #: Simulated seconds between map snapshots (one hour and seven minutes of exposure at 1000×).
 FRAME_PERIOD_S: Final = 4.0
@@ -172,6 +180,8 @@ def site_document(plan: StoryPlan, gold_layers: FloatArray) -> dict[str, Any]:
             for d in defects
         ],
         "capsules": {"imaging": list(plan.mission.imaging_capsules), "neutron": plan.mission.neutron_capsule},
+        "pods": plan.pods,
+        "skipped_m": [list(p) for p in plan.skipped_m],
         "all_capsules": list(plan.inputs.config.capsule_ids),
         "depot_m": list(plan.plan.depot_m),
         "positions_m": [list(p) for p in plan.plan.positions_m],
@@ -274,6 +284,12 @@ def run_pods(jobs: Sequence[PodJob], workers: int, progress: Progress | None = N
         return [future.result() for future in futures]
 
 
+def design_shielding(plan: StoryPlan) -> FloatArray | None:
+    """Mean shielding factor of the design's structures in every moisture-map cell (None: no structure)."""
+    raster = shielding_raster(design_solids(plan.design), ground_z_m=plan.site.floor_z_m)
+    return None if raster is None else cell_shielding(plan.moisture_grid, raster)
+
+
 @dataclass
 class PodMerge:
     """The pods' tracks merged in step and pod order into the maps (module docstring)."""
@@ -294,7 +310,7 @@ class PodMerge:
         energy = (config.cosmic_ray.muon_energy_min_gev, config.cosmic_ray.muon_energy_max_gev)
         expectation = DesignExpectation(self.plan.design, inputs.tables.energy_threshold, *energy)
         self.density = LayeredDensityMapper(self.plan.density_grid, self.plan.layers, expectation, DEFAULT_MIN_EXPECTED)
-        self.moisture = MoistureMapper(self.plan.moisture_grid, self.plan.soil)
+        self.moisture = MoistureMapper(self.plan.moisture_grid, self.plan.soil, design_shielding(self.plan))
         # stable ascending sort, then reversed into stacks popped from the end: the track order is kept
         self._finished = sorted(
             ((f.step, pod, f) for pod, track in enumerate(self.tracks) for f in track.finished),
@@ -373,9 +389,14 @@ def record(
     merge = PodMerge(plan, run_pods(pod_jobs(plan, backend), workers, progress))
     gold_layers = gold.layer_gold(plan.inputs.scene, plan.design, plan.layers, plan.density_grid)
     defects = gold.defects()
+    masks = [gold.layer_mask(layer, plan.density_grid) for layer in plan.layers]
+    raster = plan.inputs.raster
+    moisture_gold = None if raster is None else gold.moisture_gold(raster, plan.moisture_grid)
     frame_times: list[float] = []
     scores: list[list[float]] = []
     found: list[list[bool]] = []
+    layer_errors: list[list[float]] = []
+    moisture_errors: list[list[float] | None] = []
     with (out_dir / "maps.bin").open("wb") as maps:
         for frame, step in enumerate(merge.frame_steps):
             merge.advance(step)
@@ -384,7 +405,8 @@ def record(
             for index in range(len(plan.layers)):
                 maps.write(_int8(_plane(values[index]), EXCESS_STEP))
                 maps.write(_uint8(_plane(np.sqrt(weights[index])), SQRT_WEIGHT_STEP))
-            maps.write(_uint8(_plane(merge.moisture.moisture_m3_m3()), THETA_STEP))
+            theta = merge.moisture.moisture_m3_m3()
+            maps.write(_uint8(_plane(theta), THETA_STEP))
             shown = 1.0 - np.exp(-merge.moisture.exposure_s / MOISTURE_EXPOSURE_SCALE_S)
             maps.write(_uint8(_plane(shown), 1.0 / UINT8_LIMIT))
             frame_times.append(round(step * plan.step_ns / NS_PER_S * plan.time_acceleration, DECIMALS))
@@ -394,6 +416,11 @@ def record(
             ]
             scores.append([round(s.significance, 2) for s in frame_scores])
             found.append([s.found for s in frame_scores])
+            layer_errors.append(
+                [round(gold.map_error(sums[i], weights[i], gold_layers[i], masks[i]), 4) for i in range(len(masks))]
+            )
+            error = None if moisture_gold is None else gold.moisture_error(theta, moisture_gold)
+            moisture_errors.append(None if error is None else [round(error[0], 4), round(error[1], 4)])
             if progress is not None:
                 progress(EMULATION_SHARE + (1.0 - EMULATION_SHARE) * (frame + 1) / len(merge.frame_steps))
     packed = merge.events()
@@ -410,6 +437,7 @@ def record(
         **mission_document(plan.mission),
         "frames": {"times_s": frame_times, "layers": len(plan.layers)},
         "scores": {"names": [d.name for d in defects], "significance": scores, "found": found},
+        "errors": {"layers": layer_errors, "moisture": moisture_errors},
         "positions": merge.positions,
         "rates": {track.capsule_id: track.rates for track in merge.tracks},
         "events": {"count": len(packed), "detected": detected, "bin_s": EVENT_BIN_S * plan.time_acceleration,

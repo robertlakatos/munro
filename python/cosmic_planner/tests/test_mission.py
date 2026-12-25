@@ -249,3 +249,56 @@ def test_turning_takes_time() -> None:
     assert state.time_s == pytest.approx(math.pi / 2 / missions.TURN_RATE_RAD_S)
     state.drive_to((0.0, 0.0), "drive", "stay")  # zero length
     assert state.activities == []
+
+
+# --- one pod on the deck (T15) ---------------------------------------------------------------------------
+def run_deck(positions: tuple[tuple[float, float], ...], *, measure_h: float = 2.0) -> missions.Mission:
+    settings = missions.MissionSettings(
+        measure_s=measure_h * HOUR_S,
+        park_stops_m=PARK,
+        park_stop_s=0.25 * HOUR_S,
+        survey_loop_m=((-5.0, 5.0), (5.0, 5.0)),
+        neutron_capsule="c01",
+    )
+    return missions.plan_deck_mission(positions, DEPOT, CarrierModel(), settings, grid(*COLUMNS))
+
+
+def test_deck_mission_keeps_the_pod_on_the_deck_above_every_position() -> None:
+    navigator = grid(*COLUMNS)
+    reached, skipped = missions.deck_stands((*small_plan().positions_m, (1.8, 1.8)), navigator)
+    assert skipped == ((1.8, 1.8),)  # inside a column
+    mission = run_deck(reached)
+    assert mission.imaging_capsules == ("c01",)
+    assert mission.neutron_capsule == "c01"
+    assert set(mission.pods) == {"c01"}
+    assert all(k.z_m == pytest.approx(missions.DECK_TOP_M) for k in mission.pods["c01"])
+    assert not any(a.kind in ("pick", "place") for a in mission.activities)
+    assert len(mission.rounds) == len(reached)
+    measured = []
+    for start, end in mission.rounds:
+        assert end - start == pytest.approx(2.0 * HOUR_S)
+        before = [k for k in mission.pods["c01"] if k.time_s <= start + 1e-9][-1]
+        after = [k for k in mission.pods["c01"] if k.time_s <= end][-1]
+        assert (before.x_m, before.y_m) == pytest.approx((after.x_m, after.y_m))
+        measured.append((before.x_m, before.y_m))
+    for got, want in zip(sorted(measured), sorted(reached), strict=True):
+        assert got == pytest.approx(want)
+    assert [(s.x_m, s.y_m) for s in mission.park_stops] == list(PARK)
+    assert mission.park_stops[0].start_s > mission.rounds[-1][1]
+    times = [k.time_s for k in mission.carrier]
+    assert times == sorted(times)
+    assert sum(a.kind == "measure" for a in mission.activities) == len(reached)
+    assert (mission.carrier[-1].x_m, mission.carrier[-1].y_m) == DEPOT
+
+
+def test_deck_mission_errors() -> None:
+    with pytest.raises(ValueError, match=">= 0"):
+        run_deck((), measure_h=-1.0)
+    with pytest.raises(ValueError, match="does not fit"):
+        run_deck(((1.8, 1.8),))
+    assert missions.deck_stand(grid(*COLUMNS), (1.8, 1.8), 0.0) is None
+    centre, yaw = missions.deck_stand(grid(), (0.0, 0.0), 0.5) or ((0.0, 0.0), 0.0)
+    assert yaw == pytest.approx(0.5)
+    assert centre == pytest.approx(
+        (-missions.POD_ON_DECK_X_M * math.cos(0.5), -missions.POD_ON_DECK_X_M * math.sin(0.5))
+    )

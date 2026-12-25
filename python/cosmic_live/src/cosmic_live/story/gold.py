@@ -10,6 +10,8 @@ reconstruction and used to score it; the mappers never see them (CLAUDE.md secti
 - **Moisture gold:** the scene's soil-moisture raster.
 - **Defects:** the defect list of the scene generator, with the excess a perfect map would show at each.
 - **Detection score:** the significance of the reconstruction over each defect's footprint.
+- **Map error (T15):** how far each layer map is from its gold, and the moisture map from the raster
+  (:func:`map_error`, :func:`moisture_error`; QUESTIONS.md Q60).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import numpy.typing as npt
 from cosmic_analysis.layers import DesignBox, Layer, design_solids
 from cosmic_analysis.mapping import GridSpec
 from cosmic_emulator.geometry import NO_SOLID, RayScene
+from cosmic_scene.raster import MoistureRaster
 from cosmic_scene.scenes import SITE_DEFECTS, Defect
 from cosmic_scene.usd import Scene
 
@@ -34,6 +37,11 @@ RAY_START_BELOW_M: Final = 0.5
 #: A defect counts as found when the reconstruction over its footprint reaches this significance.
 DETECTION_SIGMA: Final = 3.0
 TERRAIN_SUFFIX: Final = "/terrain"
+#: Smoothing of the layer maps before they are compared with the gold: a box of this many cells on each
+#: side, the same as the player's display smoothing (``web/app.js`` SMOOTH_CELLS).
+SMOOTH_CELLS: Final = 2
+#: Raster samples per moisture-map cell side for the cell means of the moisture gold.
+MOISTURE_SAMPLES_PER_SIDE: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,3 +122,66 @@ def score(
     significance = float(sums[index][cells].sum() / np.sqrt(weight)) if weight > 0.0 else 0.0
     expected_sign = -int(np.sign(gold[index][cells].sum()))
     return DefectScore(defect.name, defect.structure, significance, expected_sign)
+
+
+def box_sum(values: FloatArray, cells: int = SMOOTH_CELLS) -> FloatArray:
+    """Sum over a (2·cells + 1)² box around every cell of an [ix, iy] array; cells outside count as zero."""
+    padded = np.pad(values, cells)
+    total = np.zeros_like(values, dtype=np.float64)
+    nx, ny = values.shape
+    for dx in range(2 * cells + 1):
+        for dy in range(2 * cells + 1):
+            total += padded[dx : dx + nx, dy : dy + ny]
+    return total
+
+
+def layer_mask(layer: Layer, grid: GridSpec) -> npt.NDArray[np.bool_]:
+    """Cells whose centre lies inside the layer's horizontal outline."""
+    cx, cy = grid.centres()
+    low, high = layer.survey.low_m, layer.survey.high_m
+    return (cx >= low[0]) & (cx <= high[0]) & (cy >= low[1]) & (cy <= high[1])
+
+
+def map_error(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt.NDArray[np.bool_]) -> float:
+    """Relative distance of one layer map from its gold: min over a ≤ 0 of ‖g − a·v‖ / ‖g‖ inside ``mask``.
+
+    v is the map smoothed like the display (box-summed Σ w·r over box-summed Σ w; 0 where nothing was
+    measured), g the gold smoothed by the same box. The scale a turns the map's transmission excess into
+    kg/m²; it is fitted, because the map is not calibrated in kg/m², and kept ≤ 0, because missing material
+    lets more muons through. 1 means the map says nothing about the gold (as at the start), 0 a perfect
+    match of the shape. A layer without any gold structure has error 0.
+    """
+    summed = box_sum(weights)
+    value = np.divide(box_sum(sums), summed, out=np.zeros_like(summed), where=summed > 0.0)[mask]
+    target = box_sum(gold)[mask]
+    gg = float(target @ target)
+    if gg == 0.0:
+        return 0.0
+    gv, vv = float(target @ value), float(value @ value)
+    scale = min(0.0, gv / vv) if vv > 0.0 else 0.0
+    residual = gg - 2.0 * scale * gv + scale * scale * vv
+    return float(np.sqrt(max(0.0, residual) / gg))
+
+
+def moisture_gold(raster: MoistureRaster, grid: GridSpec) -> FloatArray:
+    """Mean of the soil-moisture raster over every map cell, shape (nx, ny)."""
+    n = MOISTURE_SAMPLES_PER_SIDE
+    offsets = (np.arange(n) + 0.5) / n - 0.5
+    cx, cy = grid.centres()
+    total = np.zeros_like(cx)
+    default = float(np.mean(raster.vwc_m3_m3))
+    for dx in offsets:
+        for dy in offsets:
+            xs, ys = cx + dx * grid.cell_m, cy + dy * grid.cell_m
+            total += np.vectorize(lambda x, y: raster.value_at(x, y, default))(xs, ys)
+    result: FloatArray = total / (n * n)
+    return result
+
+
+def moisture_error(moisture_m3_m3: FloatArray, gold: FloatArray) -> tuple[float, float] | None:
+    """(RMS of map − gold over the mapped cells in m³/m³, share of cells mapped), or None before any."""
+    mapped = np.isfinite(moisture_m3_m3)
+    if not mapped.any():
+        return None
+    difference = moisture_m3_m3[mapped] - gold[mapped]
+    return float(np.sqrt(np.mean(difference * difference))), float(mapped.mean())
