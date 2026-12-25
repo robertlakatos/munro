@@ -8,7 +8,7 @@ A demo for people who have not seen the project before. On one virtual site, the
 4. at the end it collects the pods and returns to the depot.
 
 The left view is the **real world** as you would see it on site: the defects and the soil moisture are invisible.
-The right side is split. The upper half is the **reference**: the real defects and the real soil moisture of the scene, for comparison only. The lower half shows only **what Munro reconstructs from the raw detector data**, with its **map error** against the reference as the survey goes on. All three views share one camera. The whole campaign would take about 10 days of real time; the player compresses it into minutes.
+The right side is split. The upper half is the **reference**: the real defects and the real soil moisture of the scene, for comparison only. The lower half shows only **what Munro reconstructs from the raw detector data**, with its **overlap** with the reference as the survey goes on. All three views share one camera. The whole campaign would take about 10 days of real time; the player compresses it into minutes.
 
 **With one pod** (`--pods 1`, T15) there is nothing to relocate: the pod stays on the carrier's deck, and the carrier drives it from position to position under the bridge and the garage, then through the park, measuring muons and neutrons at every stop. The same work takes about six weeks (QUESTIONS.md Q59).
 
@@ -54,7 +54,7 @@ The carrier is the concept model `assets/munro_carrier_v0` (QUESTIONS.md Q55).
 - **Layer maps (muons).** One map per structure, in the middle of its thickness. Red: more muons than the as-designed structure lets through, so material is missing (a void, honeycombed concrete, water instead of concrete). Blue: fewer muons, so extra material (the steel plate). Opacity grows with the amount of data behind each cell. The maps compare the counts with the design (outer boxes, nominal materials) and back-project each direction onto both planes; a defect focuses in its own plane and smears in the other (laminography, Q56).
 - **Moisture map (neutrons).** 10 m cells, light = dry, dark blue = wet, opacity by exposure. Each neutron measurement averages the soil over a footprint of about 190 m, so the map is smooth by nature (Q53). Under a structure, fewer neutrons are produced in the soil (the concrete above absorbs part of the cosmic rays that make them, `docs/physics_models.md` §4.8); the mapper knows the drawings and corrects for that, so a pod under the bridge does not read the soil as wetter than it is.
 - **Reference (upper half).** Truth minus design, per layer, in kg/m² (red = missing material), and the scene's moisture raster.
-- **Map error.** Per layer: how much of the reference pattern the map does not explain. Only the part of the map that stands out by at least 3σ is compared; the map's overall offset and a 1 m band along the edges are left out, and one scale factor turns the muon excess into kg/m² (QUESTIONS.md Q60). 100 % = the map shows nothing yet, 0 % = it matches the reference in shape. Defects the muons cannot show, and the single scale for voids and steel alike, keep it well above zero. For the soil moisture: the RMS difference between the map and the reference on the 10 m cells, in m³/m³. A small curve beside each value shows its course so far.
+- **Overlap (IoU).** Per layer: the cells where the map stands out by at least 3σ (red or blue), compared with the cells where the reference has a defect (more than 4 kg/m² missing or extra). A cell in both with the same colour counts as a hit. The overlap is the hits divided by the cells marked by either of them (intersection over union). 0 % = the map shows nothing yet, 100 % = it marks exactly the defect cells. The map's overall offset and a 1 m band along the edges are left out (QUESTIONS.md Q60). For the soil moisture, the page shows the RMS difference between the map and the reference on the 10 m cells, in m³/m³: the moisture map has no sharp zones to overlap. A small curve beside each value shows its course so far.
 - **Defect list.** Each defect with its significance in standard deviations over its footprint. ✓ = found (≥ 3σ with the sign the gold predicts), … = not yet, ✗ = not found at the end. Click a defect to fly the camera to it.
 
 ## What to expect
@@ -67,7 +67,7 @@ Results of the two recordings made with the default exposures (10 h per imaging 
 | Imaging positions | 93 | 89 (4 left out: the carrier does not fit next to the abutments and columns) |
 | Recording time (20-core CPU) | 4.5 min (5 processes) | 16 min (1 process) |
 | Defects found at the end | 5 of 8 | 6 of 8 |
-| Map error at the end, deck / roof | 67 % / 62 % | 68 % / 68 % |
+| Overlap (IoU) at the end, deck / roof | 23 % / 33 % | 19 % / 35 % |
 | Soil moisture at the end: RMS against the reference, correlation | 0.066 m³/m³, 0.78 | 0.084 m³/m³, 0.49 |
 
 | Defect | Where | 5 pods: result, first found | 1 pod: result, first found |
@@ -81,7 +81,10 @@ Results of the two recordings made with the default exposures (10 h per imaging 
 | Honeycombed concrete, 2 m × 2 m | deck, open span | +2.3σ, not found | +2.1σ, not found |
 | Honeycombed concrete | roof, under the bridge | +1.3σ, not found | +1.8σ, not found (≥ 3σ briefly on day 13) |
 
-- **Map error.** It starts at 100 % and falls in steps as defects appear: with five pods the deck is at 100 % until day 3, 77 % on day 6 and 67 % at the end; the roof falls to about 75 % on day 1 (the void beside the bridge) and 62 % at the end. It does not reach zero: the two honeycombed patches and the thin delamination stay at or below 3σ, and one scale factor cannot fit voids and steel alike (QUESTIONS.md Q60).
+- **Overlap.** It starts at 0 % and rises in steps as defects appear. With five pods, the deck reaches 20 % on day 4 and 28 % on day 7, then settles at 23 %. The roof reaches 27 % on day 1 (the void beside the bridge) and 33 % at the end. It stays well below 100 % for two reasons, both visible on the page (end of the five-pod recording):
+  - **Defects the muons cannot show.** The map covers the defects it finds almost cell for cell: the deck void 24 of 24 cells, the steel plate 16 of 16, the water pocket 16 of 24, the roof voids 14 of 16 and 23 of 24. But the two honeycombed patches and the thin delamination make up 144 of the deck's 208 defect cells and 36 of the roof's 76, and the map flags almost none of them.
+  - **Blurred outlines.** Of the 77 deck cells the map flags outside any defect, 59 lie within 1 m of one: the strong spots come out wider than the defect, because of the ±0.5 m smoothing and the angular spread of the muons. The halo grows as the signal strengthens, which is why the deck overlap falls slightly after day 7.
+  - With one pod, the delamination reaches 3σ over its whole footprint (the defect list counts it as found) but in no single cell, so it adds nothing to the overlap.
 - **One pod against five.** With the same 10 h per position, one pod ends with about the same image quality but takes four times as long. It finds the defects in a different order: it measures the nearest positions first, so the open span comes first and the garage later.
 - **Stacked defects separate.** The water pocket in the deck and the void in the roof below it sit on the same vertical line; each shows in its own layer map.
 - **The two honeycombed patches are out of reach.** Lighter concrete lets through only muons that would have barely made it anyway; they arrive at the pod with little energy and scatter, so they no longer point back at the patch (QUESTIONS.md Q56). The reference shows them; Munro's map does not. That is the honest answer for a ten-day campaign.
@@ -103,7 +106,7 @@ Yes, but weakened. The deck (0.8 m of concrete, 6 m up) absorbs part of the high
 - Navigation is a grid A* around the known structures (a stand-in for the robot team's stack, Q56); there is no SLAM, no unknown obstacle and no localisation error. Speed, turn rate and arm times are placeholders (Q39, Q55).
 - One horizontal plane per structure, not a 3D reconstruction.
 - Defects much smaller than about 0.5 m across, or thinner than a few centimetres, are below what ten days of cosmic muons can show; the list says so honestly.
-- Maps are stored every 4 s of simulation time (about 1.1 h of real time) and quantised to 8 bits; they are smoothed over ±0.5 m for display and for the map error (the defect scores use the unsmoothed sums).
+- Maps are stored every 4 s of simulation time (about 1.1 h of real time) and quantised to 8 bits; they are smoothed over ±0.5 m for display and for the overlap (the defect scores use the unsmoothed sums).
 - The gold reference reads the scene's truth; only `cosmic_live.story.gold` does that, and the reconstruction never sees it (CLAUDE.md §5 rule 8).
 
 ## How it fits the real software

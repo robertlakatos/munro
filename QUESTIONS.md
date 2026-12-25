@@ -479,7 +479,7 @@ Add one entry per question. The user answers here or in the linked issue.
   4. **Golden data.** The model change lowers the expected neutron rates of pods under structures: `bridge_underpass` by 21 %, `slab` and `slab_void` by 10 %, the people of `crowd` and `person_near_detector` by 0.3 %. The golden data were regenerated for model 0.4.0; the muon rates are unchanged. The tables must be rebuilt for the new model version (`tools/build_tables.py`).
   5. **Onboard correction.** The moisture mapper uses the same factor from the as-designed boxes (never the defects or the truth). It weights each cell by S and divides the counts by the footprint mean of S, so a shielded pod does not read the soil as wetter. The module's own cell uses the mean S of the cell.
 - Temporary choice: (a).
-- Answer: model extension chosen by the user (2026-12-25); the details were decided by the agent (T15).
+- Answer: model extension chosen by the user (2026-12-25); the agent's recommendation for the details was accepted by the user (2026-12-25).
 
 ## Q59 – Pod count and the one-pod deck mission (T15, 2026-12-25)
 
@@ -493,16 +493,20 @@ Add one entry per question. The user answers here or in the linked issue.
   5. **Duration.** 89 positions × 10 h + 64 park stops × 2 h + driving = 1 019 h (42.5 days) of real time, recorded in one process in about 16 minutes.
   6. **Result** (guide, "What to expect"): 6 of 8 defects found, against 5 of 8 with five pods. The moisture map is worse: the 890 h under and around the structures outweigh the 128 h in the park and pull the map towards the middle (RMS 0.084 m³/m³, correlation 0.49, against 0.066 and 0.78). Weighing each location once in the mapper, or longer park stops, would balance it; left for later.
 - Temporary choice: (a).
-- Answer: pod count and configurable exposure chosen by the user (2026-12-25); details decided by the agent (T15).
+- Answer: pod count and configurable exposure chosen by the user (2026-12-25); the one-pod deck mission as described was confirmed by the user (2026-12-25).
 
-## Q60 – Map error against the reference (T15, 2026-12-25)
+## Q60 – Map accuracy against the reference (T15, 2026-12-25)
 
-- Question: how should the page state the error of Munro's map against the reference, so that it shrinks as the survey goes on and stays honest? The task card first said: the weighted distance after the best scale fit, both smoothed alike.
+- Question: what number should the page show for how well Munro's map agrees with the reference as the survey goes on? The task card first said: the weighted distance after the best scale fit, both smoothed alike.
 - Options, final values of the five-pod recording (deck / roof):
-  - (A) Plain relative L2 distance after the best scale fit, map smoothed like the display, uncovered cells 0: 93 % / 93 %. The map's statistical noise (0.5 % per smoothed cell after ten days, exactly as predicted from the counts) spread over the whole deck outweighs defects that cover a few square metres, and the whole map sits about 0.4 % below zero (the design model is slightly off). The error barely moves.
-  - (A') The same with the map's offset removed and a 1 m edge band left out: 78 % / 82 %.
-  - (B) As (A'), but only the confident part of the map is compared: cells where the smoothed excess reaches 3σ, the threshold that also counts a defect as found; the others are set to 0. 67 % / 62 %, falling from 100 % in steps as defects appear (deck: 100 % until day 3, 77 % on day 6, 67 % at the end).
-  - (C) Dice overlap of the ≥ 3σ cells with the gold's defect cells: 63 % / 50 %, but it rises again late in the deck as the edge-band systematics pass 3σ.
-- Recommendation: (B). It falls as the survey goes on, it uses the same 3σ as the defect list, and its floor has a clear meaning: what the map cannot show (the two honeycombed patches, the thin delamination at about 3σ) and one scale factor for voids and steel alike (steel changes the transmission more per kg/m² than a void). For the soil moisture the page shows the RMS difference between the map and the reference raster's cell means on the 10 m cells, in m³/m³; it is not relative, because the reference has no zero.
-- Temporary choice: (B), `cosmic_live.story.gold.map_error`.
-- Answer: decided by the agent (T15).
+  - (A) Relative L2 distance after the best scale fit, map smoothed like the display: 93 % / 93 % error. The map's statistical noise (0.5 % per smoothed cell after ten days, exactly as predicted from the counts) spread over the whole deck outweighs defects that cover a few square metres. The error barely moves.
+  - (B) As (A), with the map's offset removed, a 1 m edge band left out, and only the ≥ 3σ cells compared: 67 % / 62 % error. It falls, but its meaning is indirect (it mixes position with a fitted scale).
+  - (C) Overlap (IoU, intersection over union) of the cells the map flags at ≥ 3σ with the reference's defect cells, sign included.
+- The agent first chose (B). The user asked for a number that measures the overlap exactly (2026-12-25), so the page now shows (C). Details:
+  1. **Map cells.** The map is smoothed like the display (±0.5 m) and its weighted mean over the layer is removed, because the zero of the map is not calibrated. A cell is flagged where it reaches 3σ, the same threshold that counts a defect as found. It carries its sign: + more muons, − fewer.
+  2. **Defect cells.** Truth and design differ by more than 4 kg/m², the value above which the player draws the reference opaque. Each cell carries the sign the map should show.
+  3. **Overlap.** Cells in both with the same sign, divided by the cells in either. A 1 m band along the edges is left out, where rays that leave through the side faces bias the map by a few per cent.
+  4. **Moisture.** The moisture map stays an RMS difference in m³/m³. Each neutron count averages the soil over about 190 m, so the map has no sharp zones. An overlap of wet and dry zones with fixed bounds (≥ 0.27 and ≤ 0.125 m³/m³) would be 5 % / 3 % with five pods and 0 % with one, which says little.
+  5. **What keeps the overlap low.** The honeycombed patches and the thin delamination are defect cells the map never flags. The smoothing widens or narrows a flagged spot against the exact outline. The results are in the guide.
+- Temporary choice: (C), `cosmic_live.story.gold.map_overlap`.
+- Answer: an exact overlap measure was asked for by the user (2026-12-25); IoU with the details above was chosen by the agent.
