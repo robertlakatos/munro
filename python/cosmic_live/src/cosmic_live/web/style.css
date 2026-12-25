@@ -49,6 +49,8 @@ main { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
 .scoreboard h4 + .error { margin-top: 2px; }
 .scoreboard .error + h4 { margin-top: 8px; }
 .scoreboard h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+.scoreboard h4.toggle { cursor: pointer; }
+.scoreboard.collapsed .item, .scoreboard.collapsed .note { display: none; }
 .scoreboard .item { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
 .scoreboard .item:hover { background: #24272b; }
 .scoreboard .found { color: var(--good); }

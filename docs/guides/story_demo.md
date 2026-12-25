@@ -1,4 +1,4 @@
-# Story demo: bridge, garage and park (T14)
+# Story demo: bridge, garage and park (T14, T15)
 
 A demo for people who have not seen the project before. On one virtual site, the Munro carrier works on its own:
 
@@ -8,7 +8,9 @@ A demo for people who have not seen the project before. On one virtual site, the
 4. at the end it collects the pods and returns to the depot.
 
 The left view is the **real world** as you would see it on site: the defects and the soil moisture are invisible.
-The right view shows only **what Munro reconstructs from the raw detector data**, and, on request, the **gold** reference map (the truth of the scene) for comparison. The whole campaign would take about 10 days of real time; the player compresses it into minutes.
+The right side is split. The upper half is the **reference**: the real defects and the real soil moisture of the scene, for comparison only. The lower half shows only **what Munro reconstructs from the raw detector data**, with its **map error** against the reference as the survey goes on. All three views share one camera. The whole campaign would take about 10 days of real time; the player compresses it into minutes.
+
+**With one pod** (`--pods 1`, T15) there is nothing to relocate: the pod stays on the carrier's deck, and the carrier drives it from position to position under the bridge and the garage, then through the park, measuring muons and neutrons at every stop. The same work takes about six weeks (QUESTIONS.md Q59).
 
 No Isaac Sim, ROS, Docker or GPU is needed: a plain `uv` environment and an ordinary browser (Firefox, Chrome, Safari).
 
@@ -22,7 +24,8 @@ uv run cosmic-live story
 
 - The **first start records** the mission with the emulator (about 245 h of real time). Each pod runs in its own process, so this takes about five minutes on a CPU with five or more cores (about half an hour in one process); progress is printed. The recording is cached under `~/.cache/munro/story/<key>`; later starts replay it at once, without planning. A changed scene, table, setting, backend or planner or recorder version records again; `--rebuild` forces it.
 - Then the browser opens `http://localhost:8080`. Use `--no-browser` to open it yourself, `--port` to change the port, `--host 0.0.0.0` to watch from another machine on your network.
-- `--record-only` records and exits. `--measure-h`, `--park-stop-h` and `--time-acceleration` change the mission (and record again). `--workers N` limits the recording to N processes; the recording is the same for any N.
+- `--record-only` records and exits. `--pods N` (1–5, default 5) sets the number of pods: N − 1 imaging pods and one neutron pod, or with N = 1 a single pod that never leaves the deck. `--measure-h` (exposure per imaging position, default 10 h), `--park-stop-h` (per park stop, default 2 h) and `--time-acceleration` change the mission. Every setting is recorded and cached separately. `--workers N` limits the recording to N processes; the recording is the same for any N.
+- With one pod the recording runs in a single process: about 16 minutes for the 1 019 h mission on a 20-core CPU.
 
 ## The site
 
@@ -30,7 +33,7 @@ uv run cosmic-live story
 | --- | --- | --- |
 | Bridge deck, 36 m × 10 m, 6.0–6.8 m up, on two abutments | x −18…18 m, y −5…5 m | an air void, honeycombed concrete and a steel plate over the open span; a water-filled pocket and a thin delamination above the garage |
 | Garage roof, 14 m × 14 m, 3.0–3.3 m up, on nine columns | x 2…16 m, y −11…3 m: half under the bridge, half beside it | an air void and honeycombed concrete under the bridge; an air void beside it |
-| Park, 400 m × 400 m | around the structures | dry sandy west, a wet stream band in the south, a wet meadow in the north-east, a dry knoll |
+| Park, 200 m × 200 m | around the structures | dry sandy west (0.07 m³/m³), a wet stream band in the south (0.40), a wet meadow in the north-east (0.38), wet soil under the west half of the bridge deck (0.35, x −18…2 m), elsewhere 0.18 |
 
 The exact list is `SITE_DEFECTS` in `python/cosmic_scene/src/cosmic_scene/scenes.py`; the scene is `scenes/bridge_garage_park`.
 The carrier is the concept model `assets/munro_carrier_v0` (QUESTIONS.md Q55).
@@ -41,43 +44,66 @@ The carrier is the concept model `assets/munro_carrier_v0` (QUESTIONS.md Q55).
 - **Speed:** *Auto* slows down while the carrier drives or handles a pod and speeds up while the pods measure. Fixed speeds: 1 s of the page = 1 s, 1 min, 10 min, 1 h, 6 h or 1 day of real time. The header shows the **real time elapsed** since the start of the mission and the current speed.
 - **Muons / Neutrons:** show particles arriving at the pods. Their number per second follows the measured rates times the speed, but never more than **Max per second** (5–400), so fast playback does not turn into noise. Muon directions come from detected events; neutron paths are illustrative (the page says so).
 - **Bridge deck / Garage roof / Soil moisture:** show or hide each map. The deck map covers the roof map when seen from above; hide the deck to see the roof.
-- **Munro's map / Gold (truth):** switch the right view between the reconstruction and the gold reference. **Truth outlines** draws the defect outlines over the reconstruction.
-- **Camera:** *Bridge & garage*, *Park*, *Follow robot*. Drag to rotate, scroll to zoom, right-drag to pan; both views share the camera.
+- **Truth outlines** draws the defect outlines over Munro's map as well (the reference always shows them).
+- **Camera:** *Bridge & garage*, *Park*, *Follow robot*. Drag to rotate, scroll to zoom, right-drag to pan, in any of the three views; they share the camera.
+- The header shows the **pod count** of the recording. The **defect list** folds away with a click on its heading, to free the map.
 - **HU / EN:** interface language.
 
 ## Reading the maps
 
 - **Layer maps (muons).** One map per structure, in the middle of its thickness. Red: more muons than the as-designed structure lets through, so material is missing (a void, honeycombed concrete, water instead of concrete). Blue: fewer muons, so extra material (the steel plate). Opacity grows with the amount of data behind each cell. The maps compare the counts with the design (outer boxes, nominal materials) and back-project each direction onto both planes; a defect focuses in its own plane and smears in the other (laminography, Q56).
-- **Moisture map (neutrons).** 20 m cells, light = dry, dark blue = wet, opacity by exposure. Each neutron measurement averages the soil over a footprint of about 190 m, so the map is smooth by nature (Q53).
-- **Gold.** Truth minus design, per layer, in kg/m² (red = missing material), and the scene's moisture raster.
+- **Moisture map (neutrons).** 10 m cells, light = dry, dark blue = wet, opacity by exposure. Each neutron measurement averages the soil over a footprint of about 190 m, so the map is smooth by nature (Q53). Under a structure, fewer neutrons are produced in the soil (the concrete above absorbs part of the cosmic rays that make them, `docs/physics_models.md` §4.8); the mapper knows the drawings and corrects for that, so a pod under the bridge does not read the soil as wetter than it is.
+- **Reference (upper half).** Truth minus design, per layer, in kg/m² (red = missing material), and the scene's moisture raster.
+- **Map error.** Per layer: how much of the reference pattern the map does not explain. Only the part of the map that stands out by at least 3σ is compared; the map's overall offset and a 1 m band along the edges are left out, and one scale factor turns the muon excess into kg/m² (QUESTIONS.md Q60). 100 % = the map shows nothing yet, 0 % = it matches the reference in shape. Defects the muons cannot show, and the single scale for voids and steel alike, keep it well above zero. For the soil moisture: the RMS difference between the map and the reference on the 10 m cells, in m³/m³. A small curve beside each value shows its course so far.
 - **Defect list.** Each defect with its significance in standard deviations over its footprint. ✓ = found (≥ 3σ with the sign the gold predicts), … = not yet, ✗ = not found at the end. Click a defect to fly the camera to it.
 
 ## What to expect
 
-Results of the recording made with the default settings (245 h of real time, 93 imaging positions, 64 park stops, 21.5 million detected muons). The time is the real time at which the map first showed the defect at ≥ 3σ.
+Results of the two recordings made with the default exposures (10 h per imaging position, 2 h per park stop). Times are real time; "first found" is when the map first showed the defect at ≥ 3σ.
 
-| Defect | Where | Result | First found |
+| | 5 pods (default) | 1 pod on the deck |
+| --- | --- | --- |
+| Mission | 245 h (10.2 days) | 1 019 h (42.5 days) |
+| Imaging positions | 93 | 89 (4 left out: the carrier does not fit next to the abutments and columns) |
+| Recording time (20-core CPU) | 4.5 min (5 processes) | 16 min (1 process) |
+| Defects found at the end | 5 of 8 | 6 of 8 |
+| Map error at the end, deck / roof | 67 % / 62 % | 68 % / 68 % |
+| Soil moisture at the end: RMS against the reference, correlation | 0.066 m³/m³, 0.78 | 0.084 m³/m³, 0.49 |
+
+| Defect | Where | 5 pods: result, first found | 1 pod: result, first found |
 | --- | --- | --- | --- |
-| Air void, 1.6 m × 1.2 m × 0.4 m | deck, open span | found, +14.5σ | day 3.4 |
-| Steel plate, 1.2 m × 1.2 m × 8 cm | deck, open span | found, −10.8σ (fewer muons) | day 3.1 |
-| Water-filled pocket | deck, above the garage | found, +6.0σ | day 6.1 |
-| Thin delamination, 6 cm | deck, above the garage | found, +3.0σ (just) | day 4.1 |
-| Air void | roof, under the bridge | found, +6.1σ | day 6.1 |
-| Air void | roof, beside the bridge | found, +10.5σ | day 0.5 |
-| Honeycombed concrete, 2 m × 2 m | deck, open span | not found, +1.8σ | – |
-| Honeycombed concrete | roof, under the bridge | not found, +1.1σ | – |
+| Air void, 1.6 m × 1.2 m × 0.4 m | deck, open span | +14.0σ, day 3.6 | +16.1σ, day 2.2 |
+| Steel plate, 1.2 m × 1.2 m × 8 cm | deck, open span | −10.2σ (fewer muons), day 3.1 | −7.8σ, day 0.8 |
+| Water-filled pocket | deck, above the garage | +5.6σ, day 4.5 | +5.7σ, day 9.3 |
+| Thin delamination, 6 cm | deck, above the garage | +2.95σ: not found at the end (≥ 3σ for a while from day 9.1) | +3.2σ, day 24.9 |
+| Air void | roof, under the bridge | +4.7σ, day 6.2 | +4.2σ, day 9.3 |
+| Air void | roof, beside the bridge | +10.4σ, day 0.5 | +10.0σ, day 17.2 |
+| Honeycombed concrete, 2 m × 2 m | deck, open span | +2.3σ, not found | +2.1σ, not found |
+| Honeycombed concrete | roof, under the bridge | +1.3σ, not found | +1.8σ, not found (≥ 3σ briefly on day 13) |
 
+- **Map error.** It starts at 100 % and falls in steps as defects appear: with five pods the deck is at 100 % until day 3, 77 % on day 6 and 67 % at the end; the roof falls to about 75 % on day 1 (the void beside the bridge) and 62 % at the end. It does not reach zero: the two honeycombed patches and the thin delamination stay at or below 3σ, and one scale factor cannot fit voids and steel alike (QUESTIONS.md Q60).
+- **One pod against five.** With the same 10 h per position, one pod ends with about the same image quality but takes four times as long. It finds the defects in a different order: it measures the nearest positions first, so the open span comes first and the garage later.
 - **Stacked defects separate.** The water pocket in the deck and the void in the roof below it sit on the same vertical line; each shows in its own layer map.
-- **The two honeycombed patches are out of reach.** Lighter concrete lets through only muons that would have barely made it anyway; they arrive at the pod with little energy and scatter, so they no longer point back at the patch (QUESTIONS.md Q56). The gold map shows them; Munro's map does not. That is the honest answer for a ten-day campaign.
-- **The park map** shows the dry sandy west (about 0.12 m³/m³ against 0.07 in the gold), the wet meadow in the north-east (up to about 0.29 against 0.38) and a trace of the stream band in the south. Every neutron count averages the soil over about 190 m, so the zones come out smooth and their contrast reduced; the small dry knoll is below that resolution. Against the gold raster on 20 m cells: correlation 0.77, RMSE 0.054 m³/m³. Only the neutron pod riding on the carrier feeds this map (Q57).
-- The bands along the long edges of the deck map (−2 % to −3 %) come from rays that leave the deck through its side faces near the edge; read the map inside them.
+- **The two honeycombed patches are out of reach.** Lighter concrete lets through only muons that would have barely made it anyway; they arrive at the pod with little energy and scatter, so they no longer point back at the patch (QUESTIONS.md Q56). The reference shows them; Munro's map does not. That is the honest answer for a ten-day campaign.
+- **The park map, five pods.** The neutron pod maps the park while it rides on the deck between the imaging rounds. The map shows the dry sandy west, the wet meadow in the north-east and the wet stream band in the south; each neutron count averages the soil over about 190 m, so the zones come out smooth and their contrast reduced (map 0.10–0.33 against 0.07–0.40 in the reference).
+- **The park map, one pod.** The single pod also feeds the moisture map during the 890 h it spends under and around the structures, seven times its 128 h in the park. Those readings average the soil over the same 190 m and pull the whole map towards the site's middle: the map spans only 0.14–0.25, correlation 0.49. More park time per stop (`--park-stop-h`) or a mapper that weighs each location once would balance it; the T14 choice to map the park only with the pod on the deck (Q57) avoids this with five pods.
+
+### Wet soil under the bridge: do its neutrons reach the detector?
+
+Yes, but weakened. The deck (0.8 m of concrete, 6 m up) absorbs part of the high-energy cosmic rays that produce the neutrons in the soil below it, so less is produced there (`docs/physics_models.md` §4.8):
+
+- Right under the deck the shielding factor is 0.43: the soil there produces 43 % of the neutrons it would in the open (0.27 under the deck and the garage roof together).
+- For a pod on the carrier in the middle of the wet patch (x = −8 m, y = 0), the wet patch would give 36 % of the signal without the deck; with the deck it gives 21 %. The pod reads a footprint moisture of 0.21 m³/m³ instead of the 0.24 it would read without the deck (open park 0.18). The detector does see the wet soil, at about half its weight.
+- **In the map.** With one pod, which measures there for days, the four 10 m cells over the patch read 0.21–0.24 against 0.21 around the structures; the reference is 0.25 against 0.18. The patch shows as a slight rise, a quarter of its true contrast. With five pods the neutron pod never stops under the bridge, and the patch does not show (0.13–0.16 against 0.17 around).
+- Without the onboard correction the shielded pod would read fewer neutrons and take the soil for wetter than it is. The mapper knows the drawings and corrects for the deck; it never sees the truth (Q58 item 5).
+- The model leaves out the neutrons produced and slowed down in the concrete itself and reflected by it (Q58 item 3): a real reading under a structure is a model estimate until it is compared with measurements.
 
 ## Known limits
 
 - Navigation is a grid A* around the known structures (a stand-in for the robot team's stack, Q56); there is no SLAM, no unknown obstacle and no localisation error. Speed, turn rate and arm times are placeholders (Q39, Q55).
 - One horizontal plane per structure, not a 3D reconstruction.
 - Defects much smaller than about 0.5 m across, or thinner than a few centimetres, are below what ten days of cosmic muons can show; the list says so honestly.
-- Maps are stored every 4 s of simulation time (about 1.1 h of real time) and quantised to 8 bits; they are smoothed over ±0.5 m for display (the scores use the unsmoothed sums).
+- Maps are stored every 4 s of simulation time (about 1.1 h of real time) and quantised to 8 bits; they are smoothed over ±0.5 m for display and for the map error (the defect scores use the unsmoothed sums).
 - The gold reference reads the scene's truth; only `cosmic_live.story.gold` does that, and the reconstruction never sees it (CLAUDE.md §5 rule 8).
 
 ## How it fits the real software

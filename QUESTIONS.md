@@ -480,3 +480,29 @@ Add one entry per question. The user answers here or in the linked issue.
   5. **Onboard correction.** The moisture mapper uses the same factor from the as-designed boxes (never the defects or the truth). It weights each cell by S and divides the counts by the footprint mean of S, so a shielded pod does not read the soil as wetter. The module's own cell uses the mean S of the cell.
 - Temporary choice: (a).
 - Answer: model extension chosen by the user (2026-12-25); the details were decided by the agent (T15).
+
+## Q59 – Pod count and the one-pod deck mission (T15, 2026-12-25)
+
+- Question: how should the story mission work with a chosen number of pods, and in particular with a single pod? The user asked for a configurable pod count: with one pod, nothing needs relocating, and the robot should survey soil moisture and the structures step by step on its own. The exposure per stop should be configurable (`--measure-h`, `--park-stop-h`), with defaults that keep the T14 image quality.
+- Options: (a) N ≥ 2: N − 1 imaging pods placed round by round and one neutron pod for the park, as in T14. N = 1: the pod stays on the deck. The carrier stops so that the pod stands right above each imaging position, measures there for `measure_h`, then does the park stops, then returns. (b) N = 1 places and picks the single pod at every position, as the imaging campaign does with k = 1. (c) N = 1 imaging only, no park.
+- Recommendation: (a). It is what the user described, and it lets one pod measure neutrons under the bridge, which answers the user's second question (Q58, guide). Details:
+  1. **Positions.** The same coverage plan as with more pods (93 positions, 2-fold coverage). A position where the carrier body (radius 0.46 m plus 0.15 m clearance) does not fit with the pod above it is left out: 4 of 93, next to the abutments and columns. Their cells stay covered once instead of twice.
+  2. **Order.** Nearest position first by straight-line distance, starting after the survey loop; then the park stops in the serpentine order of T14.
+  3. **Height.** The pod measures 0.474 m higher than on the ground. The muon mappers use the actual pose, so the maps need no change; the neutron module height enters the height correction (§4.4).
+  4. **Moisture map.** The one pod rides on the deck all the time, so every housekeeping interval feeds the moisture map, including the 10 h stops under the structures. The design shielding correction (Q58 item 5) keeps those stops from reading the soil as wetter.
+  5. **Duration.** 89 positions × 10 h + 64 park stops × 2 h + driving = 1 019 h (42.5 days) of real time, recorded in one process in about 16 minutes.
+  6. **Result** (guide, "What to expect"): 6 of 8 defects found, against 5 of 8 with five pods. The moisture map is worse: the 890 h under and around the structures outweigh the 128 h in the park and pull the map towards the middle (RMS 0.084 m³/m³, correlation 0.49, against 0.066 and 0.78). Weighing each location once in the mapper, or longer park stops, would balance it; left for later.
+- Temporary choice: (a).
+- Answer: pod count and configurable exposure chosen by the user (2026-12-25); details decided by the agent (T15).
+
+## Q60 – Map error against the reference (T15, 2026-12-25)
+
+- Question: how should the page state the error of Munro's map against the reference, so that it shrinks as the survey goes on and stays honest? The task card first said: the weighted distance after the best scale fit, both smoothed alike.
+- Options, final values of the five-pod recording (deck / roof):
+  - (A) Plain relative L2 distance after the best scale fit, map smoothed like the display, uncovered cells 0: 93 % / 93 %. The map's statistical noise (0.5 % per smoothed cell after ten days, exactly as predicted from the counts) spread over the whole deck outweighs defects that cover a few square metres, and the whole map sits about 0.4 % below zero (the design model is slightly off). The error barely moves.
+  - (A') The same with the map's offset removed and a 1 m edge band left out: 78 % / 82 %.
+  - (B) As (A'), but only the confident part of the map is compared: cells where the smoothed excess reaches 3σ, the threshold that also counts a defect as found; the others are set to 0. 67 % / 62 %, falling from 100 % in steps as defects appear (deck: 100 % until day 3, 77 % on day 6, 67 % at the end).
+  - (C) Dice overlap of the ≥ 3σ cells with the gold's defect cells: 63 % / 50 %, but it rises again late in the deck as the edge-band systematics pass 3σ.
+- Recommendation: (B). It falls as the survey goes on, it uses the same 3σ as the defect list, and its floor has a clear meaning: what the map cannot show (the two honeycombed patches, the thin delamination at about 3σ) and one scale factor for voids and steel alike (steel changes the transmission more per kg/m² than a void). For the soil moisture the page shows the RMS difference between the map and the reference raster's cell means on the 10 m cells, in m³/m³; it is not relative, because the reference has no zero.
+- Temporary choice: (B), `cosmic_live.story.gold.map_error`.
+- Answer: decided by the agent (T15).

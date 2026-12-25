@@ -4,7 +4,7 @@
 **Depends on:** T14  **Labels:** `physics`, `docs`
 
 ## Deliverables
-1. **Reference beside the map:** the right-hand view is split. The upper half shows the gold reference (the real defects), the lower half shows what Munro reconstructs, with a shared camera. The left-hand world view stays. Per layer, the page shows a **map error** that shrinks as the survey goes on: the weighted distance between Munro's map and the gold map, relative to the gold map, after the best scale fit, with both smoothed alike (0 % = perfect, 100 % = no information). It also shows the defects found so far and a small curve of the error over time.
+1. **Reference beside the map:** the right-hand view is split. The upper half shows the gold reference (the real defects), the lower half shows what Munro reconstructs, with a shared camera. The left-hand world view stays. Per layer, the page shows a **map error** that shrinks as the survey goes on: the distance between the confident part of Munro's map (≥ 3σ, offset removed, edge band left out) and the gold map, relative to the gold map, after the best scale fit, with both smoothed alike (0 % = perfect, 100 % = no information; QUESTIONS.md Q60). For the soil moisture, the RMS difference from the reference. It also shows the defects found so far and a small curve of the error over time.
 2. **Pod count:** `cosmic-live story --pods N`, N = 1…5.
    - With N ≥ 2, N − 1 imaging pods are placed round by round, and one pod rides on the deck for the park, as in T14.
    - With N = 1, the carrier keeps the only pod on its deck. It drives through the imaging positions it can reach and the park stops, measuring muons and neutrons on the way.

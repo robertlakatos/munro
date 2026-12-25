@@ -440,6 +440,7 @@ def _nearest_first(points: Sequence[Point], start_m: Point) -> list[Point]:
     return order
 
 
+# QUESTION(Q59): one pod stays on the deck; positions where the carrier does not fit are left out.
 def plan_deck_mission(
     positions_m: Sequence[Point],
     depot_m: Point,

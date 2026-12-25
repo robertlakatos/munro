@@ -19,7 +19,7 @@ const TEXT = {
     mapError: 'Map error against the reference', moistureRms: 'Soil moisture (RMS)', errorNote:
       'Layer error: 100 % = the map says nothing yet, 0 % = it matches the reference in shape.',
     podsMany: (n) => `${n} pods: ${n - 1} imaging + 1 neutron`, podsOne: '1 pod: stays on the deck, measures muons and neutrons',
-    position: 'Position', measuringBoth: 'muons and neutrons',
+    position: 'Position',
     speedAuto: 'Auto speed', muons: 'Muons', neutrons: 'Neutrons', maxParticles: 'Max per second',
     layerDeck: 'Bridge deck', layerRoof: 'Garage roof', layerMoisture: 'Soil moisture', modeRecon: "Munro's map",
     outlines: 'Truth outlines', camStructures: 'Bridge & garage', camPark: 'Park',
@@ -45,7 +45,7 @@ const TEXT = {
     mapError: 'Térképhiba a referenciához képest', moistureRms: 'Talajnedvesség (RMS)', errorNote:
       'Rétegek hibája: 100 % = a térkép még semmit sem mutat, 0 % = alakra egyezik a referenciával.',
     podsMany: (n) => `${n} pod: ${n - 1} képalkotó + 1 neutron`, podsOne: '1 pod: a fedélzeten marad, müont és neutront mér',
-    position: 'Mérési pont', measuringBoth: 'müon- és neutronmérés',
+    position: 'Mérési pont',
     speedAuto: 'Automatikus', muons: 'Müonok', neutrons: 'Neutronok', maxParticles: 'Max. darab/s',
     layerDeck: 'Hídpálya', layerRoof: 'Garázsfödém', layerMoisture: 'Talajnedvesség', modeRecon: 'Munro térképe',
     outlines: 'Valós körvonalak', camStructures: 'Híd és garázs', camPark: 'Park',
@@ -313,6 +313,10 @@ function buildApp(data) {
   const podTimes = Object.fromEntries(Object.entries(story.pods).map(([id, keys]) => [id, keys.map((k) => k[0])]));
   const activityStarts = story.activities.map((a) => a[0]);
   const frameTimes = story.frames.times_s;
+  // Finished positions that are planned imaging positions and entered the maps (a park stop next to a
+  // structure can enter them too, but it is not one of the planned positions).
+  const PLANNED_TOLERANCE_M = 0.3;
+  const planned = story.positions.map((p) => p[4] && site.positions_m.some((q) => Math.hypot(q[0] - p[2], q[1] - p[3]) < PLANNED_TOLERANCE_M));
   const roundStarts = story.rounds.map((r) => r[0]);
   const rateTimes = Object.fromEntries(Object.entries(story.rates).map(([id, rows]) => [id, rows.map((r) => r[0])]));
   const frameSize = site.layers.length * 2 * site.density_grid.nx * site.density_grid.ny
@@ -349,7 +353,10 @@ function buildApp(data) {
     for (const [r, el] of views) r.setSize(el.clientWidth, el.clientHeight, false);
     camera.aspect = worldEl.clientWidth / Math.max(1, worldEl.clientHeight);
     camera.updateProjectionMatrix();
+    // The map views are wider than tall: same horizontal field of view as the world view, cropped in height.
     mapCamera.aspect = munroEl.clientWidth / Math.max(1, munroEl.clientHeight);
+    const halfWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    mapCamera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfWidth / mapCamera.aspect));
     mapCamera.updateProjectionMatrix();
     timeline.resize();
   }
@@ -422,7 +429,7 @@ function buildApp(data) {
     updateNarration(activity, time, r, inRound, story, site);
     document.getElementById('real-time').textContent = formatReal(time);
     document.getElementById('speed-label').textContent = `${t('speedIs')} ${formatSpeed(state.speed)}`;
-    const positions = story.positions.filter((p) => p[0] <= time && p[4]).length;
+    const positions = story.positions.filter((p, i) => p[0] <= time && planned[i]).length;
     const stops = story.park_stops.filter((s) => s[1] <= time).length;
     const foundCount = story.scores.found[f]?.filter(Boolean).length ?? 0;
     document.getElementById('progress').textContent =
@@ -799,7 +806,7 @@ function updateNarration(activity, time, r, inRound, story, site) {
   let roundText = '';
   if (inRound) {
     const [s, e] = story.rounds[r];
-    const what = podCount === 1 ? `${t('position')} ${r + 1} ${t('of')} ${rounds}: ${t('measuringBoth')}` : `${t('round')} ${r + 1} ${t('of')} ${rounds}: ${t('measuring')}`;
+    const what = podCount === 1 ? `${t('position')} ${r + 1} ${t('of')} ${rounds}` : `${t('round')} ${r + 1} ${t('of')} ${rounds}: ${t('measuring')}`;
     roundText = `${what} (${((time - s) / 3600).toFixed(1)} h ${t('of')} ${((e - s) / 3600).toFixed((e - s) < 36000 ? 1 : 0)} h)`;
   }
   el.innerHTML = `<div class="kind">${t('kinds')[kind] ?? kind}</div><div>${label(activity?.[3] ?? '')}</div>${roundText ? `<div class="muted">${roundText}</div>` : ''}`;
@@ -829,7 +836,9 @@ function buildScoreboard(site, story, onClick) {
       board.appendChild(e.row);
     }
     const heading = document.createElement('h4');
-    heading.textContent = t('defects');
+    heading.className = 'toggle';
+    heading.textContent = `${board.classList.contains('collapsed') ? '▸' : '▾'} ${t('defects')}`;
+    heading.addEventListener('click', () => { board.classList.toggle('collapsed'); render(); });
     board.appendChild(heading);
     for (const r of rows) board.appendChild(r.row);
     const note = document.createElement('div');
@@ -905,12 +914,13 @@ function buildLegend(site) {
   const seq = `linear-gradient(90deg, ${stops(sequential)})`;
   const moisture = `<div class="row"><div>${t('moisture')}</div><div class="bar" style="background:${seq}"></div>
       <div class="ticks"><span>${THETA_LOW.toFixed(2)}</span><span>${THETA_HIGH.toFixed(2)}</span></div></div>`;
+  const words = `<div class="ticks"><span>${t('moreMaterial')}</span><span>${t('lessMaterial')}</span></div>`;
   document.getElementById('legend-gold').innerHTML = `
     <div class="row"><div>${t('goldMass')}</div><div class="bar" style="background:${div}"></div>
-      <div class="ticks"><span>+${GOLD_FULL_KG_M2} · ${t('moreMaterial')}</span><span>${t('lessMaterial')} · −${GOLD_FULL_KG_M2}</span></div></div>${moisture}`;
+      <div class="ticks"><span>+${GOLD_FULL_KG_M2}</span><span>0</span><span>−${GOLD_FULL_KG_M2}</span></div>${words}</div>${moisture}`;
   document.getElementById('legend').innerHTML = `
     <div class="row"><div>${t('excess')}</div><div class="bar" style="background:${div}"></div>
-      <div class="ticks"><span>−${EXCESS_FULL * 100}% · ${t('moreMaterial')}</span><span>${t('lessMaterial')} · +${EXCESS_FULL * 100}%</span></div></div>${moisture}`;
+      <div class="ticks"><span>−${EXCESS_FULL * 100}%</span><span>0</span><span>+${EXCESS_FULL * 100}%</span></div>${words}</div>${moisture}`;
 }
 
 class Timeline {

@@ -145,6 +145,7 @@ def layer_mask(layer: Layer, grid: GridSpec, inset_m: float = 0.0) -> npt.NDArra
     return (cx >= low[0] + inset_m) & (cx <= high[0] - inset_m) & (cy >= low[1] + inset_m) & (cy <= high[1] - inset_m)
 
 
+# QUESTION(Q60): confident part (≥ 3σ) of the map, offset removed, edge band left out, one scale.
 def map_error(sums: FloatArray, weights: FloatArray, gold: FloatArray, mask: npt.NDArray[np.bool_]) -> float:
     """Relative distance of the confident part of a layer map from its gold, inside ``mask`` (Q60).
 
