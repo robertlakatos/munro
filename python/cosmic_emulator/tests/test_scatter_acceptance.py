@@ -127,3 +127,72 @@ def test_event_rate_under_a_wide_slab_counts_muons_scattered_in(
     ratio = events / exposure_s / expected_hz
     sigma = math.sqrt(1.0 / events + 1.0 / detected)
     assert abs(ratio - 1.0) < SIGNIFICANCE * sigma, f"rate ratio {ratio:.4f} ± {sigma:.4f} under {thickness_m} m"
+
+
+def tilted(angle_deg: float, yaw_deg: float) -> Pose:
+    """A pose tilted about its x axis after a yaw, 1 m off the origin."""
+    half_tilt, half_yaw = math.radians(angle_deg) / 2, math.radians(yaw_deg) / 2
+    # q = q_yaw(z) · q_tilt(x), components (x, y, z, w).
+    x = math.cos(half_yaw) * math.sin(half_tilt)
+    y = math.sin(half_yaw) * math.sin(half_tilt)
+    z = math.sin(half_yaw) * math.cos(half_tilt)
+    w = math.cos(half_yaw) * math.cos(half_tilt)
+    return Pose((1.0, -0.5, 0.2), (x, y, z, w))
+
+
+@pytest.mark.parametrize("pose", [ORIGIN["c01"], tilted(10.0, 30.0), tilted(35.0, 120.0)])
+def test_generation_region_holds_every_line_the_acceptance_can_take(
+    repo_root: Path, tables_dir: Path, pose: Pose
+) -> None:
+    """Every line through the top and bottom planes crosses the generation plane inside the region.
+
+    Scattering turns a muon's line about its point on the generation plane, so the region must hold
+    that point for every line that can pass the 3-plane test, whatever its zenith angle. Such a line
+    runs through a point a of the top plane's box and a point b of the bottom plane's box. Its slope
+    (a_h − b_h) / (a_z − b_z) is a linear-fractional map of (a, b), so the slopes of all these lines
+    form the convex hull of the slopes of the 64 corner pairs. The pivot p + (z_src − p_z) · slope of a
+    line through a point p of the top box is linear in p and in the slope, so it is extreme at a top
+    corner and a corner-pair slope: checking those 8 × 64 lines covers every line.
+    """
+    inputs = load_inputs(repo_root / "scenes" / "open_sky" / "scene.usda", tables_root=tables_dir)
+    emulator = build_emulator(inputs, truth=False)
+    axis_u, axis_v, low, high, z_src = emulator._region(pose)
+    offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+    top = pose.apply(detector.plane_corners(detector.PLANES - 1) + offset)
+    bottom = pose.apply(detector.plane_corners(0) + offset)
+    a = np.repeat(top, len(bottom), axis=0)
+    b = np.tile(bottom, (len(top), 1))
+    for start in top:
+        pivot = start + (z_src - start[2]) / (a[:, 2] - b[:, 2])[:, np.newaxis] * (a - b)
+        u, v = pivot @ axis_u, pivot @ axis_v
+        assert np.all((u >= low[0]) & (u <= high[0]) & (v >= low[1]) & (v <= high[1]))
+    assert np.allclose(pivot[:, 2], z_src)
+
+
+def test_scattered_in_muons_have_truth(repo_root: Path, tables_dir: Path) -> None:
+    """Under a slab, some events come from muons whose straight line misses a plane (QUESTIONS.md Q33).
+
+    Their truth carries the event id, ``reached_detector`` and the direction through the scene,
+    before scattering.
+    """
+    inputs = wide_slab(load_inputs(repo_root / "scenes" / "slab" / "scene.usda", tables_root=tables_dir), 0.8)
+    config = dataclasses.replace(
+        inputs.config,
+        capsules=inputs.config.capsules[:1],
+        simulation=dataclasses.replace(inputs.config.simulation, time_acceleration=1000.0),
+    )
+    emulator = build_emulator(dataclasses.replace(inputs, config=config))
+    messages: list[records.Message] = []
+    for stamp in range(0, 21 * NS_PER_S // 10, NS_PER_S // 10):
+        messages += emulator.step(stamp, ORIGIN)
+    events = {m.record.event_id for m in messages if isinstance(m.record, records.MuonEvent)}
+    truths = [m.record for m in messages if isinstance(m.record, records.MuonTruth)]
+    detected = [t for t in truths if t.event_id in events]
+    assert {t.event_id for t in detected} == events
+    assert all(t.reached_detector for t in detected)
+    offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+    entry = np.array([t.entry_point for t in detected]) - offset
+    direction = np.array([t.direction for t in detected])
+    lengths, _ = detector.bar_path_lengths(entry, direction, detector.bar_boxes())
+    straight = detector.in_acceptance(lengths, detector.bar_boxes())
+    assert 0 < np.count_nonzero(~straight) < 0.2 * len(detected)

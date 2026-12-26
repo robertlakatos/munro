@@ -95,6 +95,15 @@ def bar_boxes() -> BarBoxes:
     return BarBoxes(low, high, planes, layers, bars)
 
 
+def plane_corners(plane: int) -> FloatArray:
+    """Return the 8 corners (tracker frame) of the box around the bars of one plane."""
+    boxes = bar_boxes()
+    selected = boxes.plane == plane
+    low = boxes.low_m[selected].min(axis=0)
+    high = boxes.high_m[selected].max(axis=0)
+    return np.array([[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])])
+
+
 def threshold_stack() -> tuple[tuple[str, float], ...]:
     """Return the vertical material column from the top face down to the bottom plane (section 3.2).
 
