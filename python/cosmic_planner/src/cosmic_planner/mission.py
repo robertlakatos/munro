@@ -16,6 +16,13 @@ time to relocate the imaging pods for the next round. Times are real seconds.
 3. **Recovery:** bring the imaging pods back to the depot (the plan's recovery route).
 4. **Rest of the park:** finish the park stops that are left, then return to the depot.
 
+**One pod (T15, :func:`plan_deck_mission`).** With a single pod there is nothing to relocate: the pod
+stays on the deck the whole time and the carrier drives it from position to position, measuring muons and
+neutrons at once. After the survey loop it visits the imaging positions (nearest first, straight-line
+distance), stopping so that the pod on the deck stands right above each position
+(:func:`deck_stand`), then the park stops, then returns to the depot. A position where the carrier body
+does not fit is left out (:func:`deck_stands`).
+
 **Handling a pod.** The carrier stops ``PLACE_REACH_M`` before the pod's spot, facing it, and picks or
 places it with the arm. A pod on the deck stands ``POD_ON_DECK_X_M`` from the carrier's axis with its
 foot at the deck height (``munro_carrier_v0``). Pods keep yaw 0 (the cradle turns with the pod; in v0
@@ -36,7 +43,7 @@ from typing import Any, Final
 
 from cosmic_planner.navigation import Navigator, path_length_m
 from cosmic_planner.plan_io import PlanFile
-from cosmic_planner.route import Point
+from cosmic_planner.route import CarrierModel, Point
 from cosmic_planner.schedule import depot_slots
 
 # QUESTION(Q55): carrier geometry from the concept model munro_carrier_v0; motion values are placeholders.
@@ -397,6 +404,108 @@ def plan_mission(plan: PlanFile, settings: MissionSettings, navigator: Navigator
         tuple(park.done),
         tuple(plan.capsules),
         settings.neutron_capsule,
+        state.time_s,
+    )
+
+
+def deck_stand(navigator: Navigator, spot_m: Point, bearing_rad: float) -> tuple[Point, float] | None:
+    """Carrier centre and heading that put the pod on the deck right above ``spot_m``, or None.
+
+    Headings are tried from ``bearing_rad`` outwards in ``APPROACH_DIRECTIONS`` steps; the first one whose
+    centre is free wins.
+    """
+    for k in range(APPROACH_DIRECTIONS):
+        step = (k + 1) // 2 * (1 if k % 2 else -1)
+        yaw = _wrap(bearing_rad + step * 2.0 * math.pi / APPROACH_DIRECTIONS)
+        centre = (spot_m[0] - POD_ON_DECK_X_M * math.cos(yaw), spot_m[1] - POD_ON_DECK_X_M * math.sin(yaw))
+        if navigator.is_free(centre):
+            return centre, yaw
+    return None
+
+
+def deck_stands(positions_m: Sequence[Point], navigator: Navigator) -> tuple[tuple[Point, ...], tuple[Point, ...]]:
+    """(positions the pod on the deck can reach, positions where the carrier does not fit)."""
+    reached = tuple(p for p in positions_m if deck_stand(navigator, p, 0.0) is not None)
+    return reached, tuple(p for p in positions_m if p not in reached)
+
+
+def _nearest_first(points: Sequence[Point], start_m: Point) -> list[Point]:
+    left = list(points)
+    order: list[Point] = []
+    here = start_m
+    while left:
+        index = min(range(len(left)), key=lambda i: (math.hypot(left[i][0] - here[0], left[i][1] - here[1]), i))
+        here = left.pop(index)
+        order.append(here)
+    return order
+
+
+# QUESTION(Q59): one pod stays on the deck; positions where the carrier does not fit are left out.
+def plan_deck_mission(
+    positions_m: Sequence[Point],
+    depot_m: Point,
+    carrier: CarrierModel,
+    settings: MissionSettings,
+    navigator: Navigator,
+) -> Mission:
+    """The one-pod mission: the pod rides on the deck to every position and park stop (module docstring).
+
+    ``settings.neutron_capsule`` is the pod; ``settings.measure_s`` the exposure per imaging position.
+
+    Raises:
+        ValueError: if a time is negative or the carrier does not fit at a position.
+        NavigationError: if a position or stop cannot be reached.
+    """
+    if settings.measure_s < 0.0 or settings.park_stop_s < 0.0:
+        raise ValueError("measurement times must be >= 0")
+    pod = settings.neutron_capsule
+    state = _State(
+        navigator,
+        settings.speed_m_s or carrier.speed_m_s,
+        settings.turn_rate_rad_s,
+        carrier.pick_time_s,
+        carrier.place_time_s,
+        0.0,
+        *depot_m,
+    )
+    state.deck = pod
+    state.key()
+    for corner in settings.survey_loop_m:
+        state.drive_to(corner, "survey", "survey the site")
+    rounds: list[tuple[float, float]] = []
+    order = _nearest_first(positions_m, (state.x_m, state.y_m))
+    for index, spot in enumerate(order):
+        stand = deck_stand(navigator, spot, math.atan2(spot[1] - state.y_m, spot[0] - state.x_m))
+        if stand is None:
+            raise ValueError(f"the carrier does not fit at ({spot[0]:.2f}, {spot[1]:.2f}) m")
+        centre, yaw = stand
+        label = f"position {index + 1}: measure muons and neutrons"
+        state.drive_to(centre, "drive", f"drive to position {index + 1}")
+        state.turn_to(yaw)
+        start = state.time_s
+        state.wait_until(start + settings.measure_s, label)
+        if state.time_s > start:
+            state.activities[-1] = Activity(start, state.time_s, "measure", label, pod)
+        rounds.append((start, state.time_s))
+    stops: list[ParkStop] = []
+    for stop in settings.park_stops_m:
+        state.drive_to(stop, "drive", "drive to the next park stop")
+        start = state.time_s
+        state.wait_until(start + settings.park_stop_s, "measure soil moisture")
+        if state.time_s > start:
+            state.activities[-1] = Activity(start, state.time_s, "park_stop", "measure soil moisture", pod)
+        stops.append(ParkStop(start, state.time_s, stop[0], stop[1]))
+    if (state.x_m, state.y_m) != depot_m:
+        state.drive_to(depot_m, "drive", "return to the depot")
+    state.key()
+    return Mission(
+        tuple(state.carrier),
+        {capsule: tuple(keys) for capsule, keys in sorted(state.pod_keys.items())},
+        tuple(state.activities),
+        tuple(rounds),
+        tuple(stops),
+        (pod,),
+        pod,
         state.time_s,
     )
 

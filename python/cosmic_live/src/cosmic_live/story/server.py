@@ -4,6 +4,7 @@ Example::
 
     uv run cosmic-live story            # records on first use (tens of minutes), then opens the player
     uv run cosmic-live story --rebuild  # record again
+    uv run cosmic-live story --pods 1   # one pod that never leaves the deck (T15)
 
 The recording goes to ``$XDG_CACHE_HOME/munro/story/<key>`` (default ``~/.cache``); the key hashes the
 scene files, the tables, the settings and the recorder version, so a changed input records again. The
@@ -32,7 +33,7 @@ from cosmic_core.config import ConfigError
 from cosmic_emulator.tables import TableError
 from cosmic_live.story import record as recorder
 from cosmic_live.story.pods import BACKENDS
-from cosmic_live.story.site import MEASURE_H, PARK_STOP_H, TIME_ACCELERATION, build_plan
+from cosmic_live.story.site import MEASURE_H, PARK_STOP_H, PODS, TIME_ACCELERATION, build_plan
 
 LOGGER: Final = logging.getLogger("cosmic_live.story")
 EXIT_ERROR: Final = 1
@@ -101,6 +102,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--workers", type=int, default=0, help="processes for the recording, one pod each (default: one per pod)"
     )
+    parser.add_argument(
+        "--pods",
+        type=int,
+        default=PODS,
+        help="pods in the mission: 1 rides on the deck everywhere; N > 1 is N - 1 imaging pods and a neutron pod",
+    )
     parser.add_argument("--measure-h", type=float, default=MEASURE_H, help="exposure per imaging position, hours")
     parser.add_argument("--park-stop-h", type=float, default=PARK_STOP_H, help="exposure per park stop, hours")
     parser.add_argument("--time-acceleration", type=float, default=TIME_ACCELERATION, help="exposure s per sim s")
@@ -141,6 +148,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = (args.root or find_root(Path.cwd())).resolve()
     backend = _backend(args.backend)
     settings = {
+        "pods": args.pods,
         "measure_h": args.measure_h,
         "park_stop_h": args.park_stop_h,
         "acceleration": args.time_acceleration,
@@ -151,8 +159,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.rebuild or not recorder.finished(data):
             print("cosmic-live story: planning the mission", flush=True)
             plan = build_plan(
-                root, time_acceleration=args.time_acceleration, measure_h=args.measure_h, park_stop_h=args.park_stop_h
+                root,
+                time_acceleration=args.time_acceleration,
+                measure_h=args.measure_h,
+                park_stop_h=args.park_stop_h,
+                pods=args.pods,
             )
+            if plan.skipped_m:
+                print(
+                    f"cosmic-live story: {len(plan.skipped_m)} imaging positions left out, the carrier does not fit",
+                    flush=True,
+                )
             days = plan.mission.duration_s / 86400.0
             pods = len(plan.inputs.config.capsule_ids)
             workers = args.workers if args.workers > 0 else recorder.default_workers(pods)

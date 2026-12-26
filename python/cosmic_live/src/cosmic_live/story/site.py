@@ -7,11 +7,17 @@ truth, the defects: cavities inside the deck and roof meshes and filler prims un
 mappers ever see a defect (CLAUDE.md section 5 rule 8). Only :mod:`cosmic_live.story.gold` reads the truth,
 for the gold reference shown next to the reconstruction.
 
-**What it plans.**
-1. Coverage and the imaging campaign with ``cosmic_planner`` on the design site (QUESTIONS.md Q56).
-2. The mission (:func:`cosmic_planner.mission.plan_mission`): survey loop, the imaging rounds, and the park
-   survey with the neutron pod while the imaging pods measure.
-3. The emulator scenario: the mission's pod motion with simulated time = real time / time acceleration.
+**What it plans.** With ``pods`` pods (T15: 1 … the number in the environment file, default
+:data:`PODS`):
+
+1. Coverage with ``cosmic_planner`` on the design site (QUESTIONS.md Q56).
+2. With two pods or more, the imaging campaign for ``pods - 1`` imaging pods and the mission
+   (:func:`cosmic_planner.mission.plan_mission`): survey loop, the imaging rounds, and the park survey with
+   the last pod, the neutron pod, while the imaging pods measure.
+3. With one pod, the deck mission (:func:`cosmic_planner.mission.plan_deck_mission`): the pod never leaves
+   the deck; the carrier drives it to every imaging position it fits at, then to the park stops. It maps
+   muons and neutrons at once (QUESTIONS.md Q59).
+4. The emulator scenario: the mission's pod motion with simulated time = real time / time acceleration.
 """
 
 from __future__ import annotations
@@ -30,7 +36,7 @@ from cosmic_planner import mission as missions
 from cosmic_planner.coverage import Site, plan_coverage, site_from_scene
 from cosmic_planner.navigation import Navigator
 from cosmic_planner.plan_io import PlanFile, capsule_id
-from cosmic_planner.route import CarrierModel
+from cosmic_planner.route import CarrierModel, Route
 from cosmic_planner.schedule import plan_campaign
 from cosmic_scene.usd import Scene
 
@@ -45,7 +51,8 @@ STEP_S: Final = 0.25
 SECONDS_PER_HOUR: Final = 3600.0
 
 # --- Imaging campaign (cosmic-plan parameters) --------------------------------------------------------
-IMAGING_PODS: Final = 4
+#: Pods of the default mission: four imaging pods and the neutron pod.
+PODS: Final = 5
 MEASURE_H: Final = 10.0
 THETA_MAX_DEG: Final = 40.0
 COVERAGE_FOLD: Final = 2
@@ -55,8 +62,8 @@ POD_CLEARANCE_M: Final = 0.10
 DEPOT_M: Final = (-6.0, -14.0)
 
 # --- Park survey ----------------------------------------------------------------------------------------
-PARK_HALF_WIDTH_M: Final = 175.0
-PARK_STOP_SPACING_M: Final = 50.0
+PARK_HALF_WIDTH_M: Final = 87.5
+PARK_STOP_SPACING_M: Final = 25.0
 PARK_STOP_H: Final = 2.0
 #: Corners of the survey loop: the structures' footprint widened by this margin.
 SURVEY_MARGIN_M: Final = 4.0
@@ -64,8 +71,8 @@ SURVEY_MARGIN_M: Final = 4.0
 # --- Maps -----------------------------------------------------------------------------------------------
 DENSITY_CELL_M: Final = 0.25
 DENSITY_MARGIN_M: Final = 3.0
-MOISTURE_CELL_M: Final = 20.0
-MOISTURE_HALF_WIDTH_M: Final = 200.0
+MOISTURE_CELL_M: Final = 10.0
+MOISTURE_HALF_WIDTH_M: Final = 100.0
 #: The imaged structures, in drawing order: (prim name, label).
 LAYER_PRIMS: Final = (("bridge_deck", "Bridge deck"), ("garage_roof", "Garage roof"))
 
@@ -87,6 +94,13 @@ class StoryPlan:
     soil: SoilCalibration
     time_acceleration: float
     step_ns: int
+    #: Imaging positions left out because the carrier does not fit there (one-pod mission only).
+    skipped_m: tuple[tuple[float, float], ...] = ()
+
+    @property
+    def pods(self) -> int:
+        """Number of pods in the mission."""
+        return len(self.inputs.config.capsule_ids)
 
     @property
     def duration_ns(self) -> int:
@@ -172,12 +186,17 @@ def build_plan(
     measure_h: float = MEASURE_H,
     park_stop_h: float = PARK_STOP_H,
     park_spacing_m: float = PARK_STOP_SPACING_M,
-    imaging_pods: int = IMAGING_PODS,
+    pods: int = PODS,
 ) -> StoryPlan:
-    """Plan the story mission on the design site (module docstring)."""
-    inputs = story_inputs(root, time_acceleration=time_acceleration, pods=imaging_pods + 1)
+    """Plan the story mission on the design site (module docstring).
+
+    Raises:
+        ValueError: if ``pods`` is below one or above the pods of the environment file.
+    """
+    if pods < 1:
+        raise ValueError("the story needs at least one pod")
+    inputs = story_inputs(root, time_acceleration=time_acceleration, pods=pods)
     config = inputs.config
-    capsules = config.capsules
     design = design_boxes(inputs.scene)
     layers = layers_of(design)
     site = site_from_scene(design_scene(inputs.scene))
@@ -190,19 +209,6 @@ def build_plan(
         clearance_m=POD_CLEARANCE_M,
     )
     carrier = CarrierModel()
-    campaign = plan_campaign(
-        coverage.positions_m, imaging_pods, depot_m=DEPOT_M, carrier=carrier, row_m=CANDIDATE_SPACING_M
-    )
-    plan = PlanFile(
-        tuple(capsule_id(index) for index in range(imaging_pods)),
-        tuple((float(x), float(y)) for x, y in campaign.positions_m),
-        site.floor_z_m,
-        campaign.depot_m,
-        campaign.assignments,
-        carrier,
-        campaign.routes,
-        campaign.recovery,
-    )
     half = MOISTURE_HALF_WIDTH_M
     navigator = Navigator.from_obstacles(
         site.obstacles,
@@ -216,17 +222,35 @@ def build_plan(
         ),
         navigator,
     )
-    mission = missions.plan_mission(
-        plan,
-        missions.MissionSettings(
-            measure_s=measure_h * SECONDS_PER_HOUR,
-            park_stops_m=stops,
-            park_stop_s=park_stop_h * SECONDS_PER_HOUR,
-            survey_loop_m=survey_loop(site),
-            neutron_capsule=capsules[imaging_pods].capsule_id,
-        ),
-        navigator,
+    settings = missions.MissionSettings(
+        measure_s=measure_h * SECONDS_PER_HOUR,
+        park_stops_m=stops,
+        park_stop_s=park_stop_h * SECONDS_PER_HOUR,
+        survey_loop_m=survey_loop(site),
+        neutron_capsule=config.capsules[pods - 1].capsule_id,
     )
+    positions = tuple((float(x), float(y)) for x, y in coverage.positions_m)
+    skipped: tuple[tuple[float, float], ...] = ()
+    if pods == 1:
+        positions, skipped = missions.deck_stands(positions, navigator)
+        plan = PlanFile((), positions, site.floor_z_m, DEPOT_M, (), carrier, (), Route((), 0.0, 0.0, DEPOT_M))
+        mission = missions.plan_deck_mission(positions, DEPOT_M, carrier, settings, navigator)
+    else:
+        imaging_pods = pods - 1
+        campaign = plan_campaign(
+            coverage.positions_m, imaging_pods, depot_m=DEPOT_M, carrier=carrier, row_m=CANDIDATE_SPACING_M
+        )
+        plan = PlanFile(
+            tuple(capsule_id(index) for index in range(imaging_pods)),
+            tuple((float(x), float(y)) for x, y in campaign.positions_m),
+            site.floor_z_m,
+            campaign.depot_m,
+            campaign.assignments,
+            carrier,
+            campaign.routes,
+            campaign.recovery,
+        )
+        mission = missions.plan_mission(plan, settings, navigator)
     scenario = scenario_from_document(mission.scenario_document(time_acceleration))
     low_x = min(layer.survey.low_m[0] for layer in layers) - DENSITY_MARGIN_M
     low_y = min(layer.survey.low_m[1] for layer in layers) - DENSITY_MARGIN_M
@@ -256,4 +280,5 @@ def build_plan(
         soil,
         time_acceleration,
         round(STEP_S * 1_000_000_000),
+        skipped,
     )

@@ -4,7 +4,7 @@
   "provenance": "own_model",
   "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
   "generator": "tools/make_golden.py",
-  "model_version": "0.3.0",
+  "model_version": "0.4.0",
   "scene_sha256": "dedb45547366f85025ef3a537c55f95aeee6f1afaf7d9db3ed4c32791e824c3e",
   "environment_sha256": "ac6e141d1a95a58e37faac21452885698e38a7e65ec9dc159c2af8ee14ca58c1",
   "muon_theta_max_deg": 80.0,
@@ -222,9 +222,9 @@
         ]
       },
       "neutron": {
-        "expected_rate_hz": 0.1764860561,
+        "expected_rate_hz": 0.1579853899,
         "gamma_rate_hz": 0.0,
-        "pulse_rate_hz": 0.1764860561,
+        "pulse_rate_hz": 0.1579853899,
         "footprint_radius_m": 162.2206123,
         "footprint_soil_moisture_m3_m3": 0.200000003
       }
@@ -404,9 +404,9 @@
         ]
       },
       "neutron": {
-        "expected_rate_hz": 0.1764860561,
+        "expected_rate_hz": 0.1587083203,
         "gamma_rate_hz": 0.0,
-        "pulse_rate_hz": 0.1764860561,
+        "pulse_rate_hz": 0.1587083203,
         "footprint_radius_m": 162.2206123,
         "footprint_soil_moisture_m3_m3": 0.200000003
       }

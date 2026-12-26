@@ -1,4 +1,4 @@
-"""The story demo (T14): mission plan on the design site, gold reference, a short recording and the server."""
+"""The story demo (T14, T15): mission plan on the design site, gold reference, a short recording and the server."""
 
 from __future__ import annotations
 
@@ -65,7 +65,9 @@ def test_the_mission(plan: site.StoryPlan) -> None:
     mission = plan.mission
     assert len(mission.rounds) == len(plan.plan.routes)
     assert mission.imaging_capsules == plan.plan.capsules
-    assert len(mission.imaging_capsules) == site.IMAGING_PODS
+    assert len(mission.imaging_capsules) == site.PODS - 1
+    assert plan.pods == site.PODS
+    assert plan.skipped_m == ()
     assert mission.park_stops
     assert mission.activities[0].kind == "survey"
     assert set(plan.scenario.capsules) == {*mission.imaging_capsules, mission.neutron_capsule}
@@ -81,7 +83,31 @@ def test_layers_need_their_structures(plan: site.StoryPlan) -> None:
 def test_too_few_pods(repo_root: Path, tables_dir: Path) -> None:
     del tables_dir
     with pytest.raises(ValueError, match="needed"):
-        site.build_plan(repo_root, imaging_pods=9)
+        site.build_plan(repo_root, pods=9)
+    with pytest.raises(ValueError, match="at least one"):
+        site.build_plan(repo_root, pods=0)
+
+
+@pytest.fixture(scope="module")
+def one_pod(repo_root: Path, tables_dir: Path) -> site.StoryPlan:
+    del tables_dir
+    return site.build_plan(
+        repo_root, measure_h=MEASURE_H, park_stop_h=PARK_STOP_H, park_spacing_m=PARK_SPACING_M, pods=1
+    )
+
+
+def test_one_pod_rides_on_the_deck(one_pod: site.StoryPlan, plan: site.StoryPlan) -> None:
+    mission = one_pod.mission
+    pod = one_pod.inputs.config.capsule_ids[0]
+    assert one_pod.pods == 1
+    assert mission.imaging_capsules == (pod,)
+    assert mission.neutron_capsule == pod
+    assert set(one_pod.scenario.capsules) == {pod}
+    assert all(k.z_m > pods.SURVEY_MIN_Z_M for k in mission.pods[pod])
+    assert len(mission.rounds) == len(one_pod.plan.positions_m) > 0
+    assert len(one_pod.plan.positions_m) + len(one_pod.skipped_m) == len(plan.plan.positions_m)
+    assert mission.park_stops
+    assert one_pod.plan.routes == ()
 
 
 # --- gold ----------------------------------------------------------------------------------------------
@@ -124,6 +150,62 @@ def test_scores(plan: site.StoryPlan) -> None:
     assert nothing.significance == 0.0
 
 
+def test_map_overlap() -> None:
+    grid = GridSpec.around((-10.0, 10.0), (-10.0, 10.0), 0.5)
+    mask = np.ones((grid.nx, grid.ny), dtype=bool)
+    golden = np.zeros((grid.nx, grid.ny))
+    golden[16:24, 16:24] = -400.0  # a void: 64 cells
+    golden[30:34, 30:34] = 300.0  # a steel plate: 16 cells
+    weights = np.full(golden.shape, 400.0)  # smoothed σ = 1 / √(25 · 400) = 1 %
+    zero = np.zeros_like(golden)
+    assert gold.map_overlap(zero, zero, golden, mask) == 0.0  # nothing measured
+    assert gold.map_overlap(zero, zero, zero, mask) == 1.0  # nothing to find, nothing flagged
+    exact = np.where(golden < 0.0, 0.5, np.where(golden > 0.0, -0.5, 0.0)) * weights  # ±50 %
+    # a 50 % excess spreads 2 cells around each defect at ≥ 3σ: those cells count in the union only
+    overlap = gold.map_overlap(exact, weights, golden, mask)
+    assert 0.0 < overlap < 1.0
+    assert gold.map_overlap(exact + 0.02 * weights, weights, golden, mask) == pytest.approx(overlap, abs=0.05)
+    assert gold.map_overlap(-exact, weights, golden, mask) == 0.0  # the wrong sign flags no defect cell
+    noise = np.random.default_rng(1).normal(0.0, 1.0, golden.shape) * np.sqrt(weights)  # w·r, r ~ N(0, 1/w)
+    assert gold.map_overlap(noise, weights, golden, mask) < 0.05  # noise alone stays below 3σ
+    void_only = np.where(golden < 0.0, 0.05, 0.0) * weights  # 5 %: only the void's centre passes 3σ
+    seen = gold.map_overlap(void_only, weights, golden, mask)
+    assert 0.0 < seen <= 64 / 80
+    assert gold.box_sum(np.ones((3, 3)), 1)[1, 1] == 9.0
+    assert gold.box_sum(np.ones((3, 3)), 1)[0, 0] == 4.0
+
+
+def test_layer_mask(plan: site.StoryPlan) -> None:
+    layer = plan.layers[0]
+    full = gold.layer_mask(layer, plan.density_grid)
+    inner = gold.layer_mask(layer, plan.density_grid, gold.EDGE_INSET_M)
+    assert inner.sum() < full.sum()
+    assert not (inner & ~full).any()
+
+
+def test_moisture_gold_and_error(plan: site.StoryPlan) -> None:
+    raster = plan.inputs.raster
+    assert raster is not None
+    golden = gold.moisture_gold(raster, plan.moisture_grid)
+    assert golden.shape == (plan.moisture_grid.nx, plan.moisture_grid.ny)
+    assert float(golden.min()) >= float(raster.vwc_m3_m3.min()) - 1e-12
+    assert float(golden.max()) <= float(raster.vwc_m3_m3.max()) + 1e-12
+    assert gold.moisture_error(np.full(golden.shape, np.nan), golden) is None
+    half = np.where(np.arange(golden.size).reshape(golden.shape) % 2 == 0, golden + 0.02, np.nan)
+    error = gold.moisture_error(half, golden)
+    assert error is not None
+    assert error[0] == pytest.approx(0.02)
+    assert error[1] == pytest.approx(0.5)
+
+
+def test_design_shielding(plan: site.StoryPlan) -> None:
+    shielding = record.design_shielding(plan)
+    assert shielding is not None
+    centre = plan.moisture_grid.nx // 2, plan.moisture_grid.ny // 2
+    assert 0.0 < shielding[centre] < 1.0  # the cell around the origin holds the bridge
+    assert shielding[0, 0] == 1.0
+
+
 # --- recording -----------------------------------------------------------------------------------------
 def test_recording_files(recording: tuple[site.StoryPlan, Path]) -> None:
     plan, out = recording
@@ -145,6 +227,13 @@ def test_recording_files(recording: tuple[site.StoryPlan, Path]) -> None:
     assert len(site_doc["gold"]["layers"]) == len(plan.layers)
     assert site_doc["gold"]["moisture"]["nx"] > 0
     assert site_doc["telescope"]["separation_m"] > 0.0
+    assert site_doc["pods"] == plan.pods
+    accuracy = story["accuracy"]
+    assert len(accuracy["layer_overlap"]) == len(accuracy["moisture_rms"]) == frames
+    assert accuracy["layer_overlap"][0] == [0.0] * len(plan.layers)  # nothing measured yet
+    assert all(0.0 <= e <= 1.0 for frame in accuracy["layer_overlap"] for e in frame)
+    assert accuracy["moisture_rms"][0] is None
+    assert accuracy["moisture_rms"][-1] is not None  # the neutron pod rode on the deck on the survey loop
 
 
 def test_cache_key(repo_root: Path) -> None:
@@ -234,6 +323,8 @@ def test_story_command_line(
     monkeypatch.setattr(server, "build_plan", lambda *_args, **_kwargs: plan)
     assert cli.main(["story", "--record-only", "--backend", "reference"]) == 0  # another backend: recorded
     assert len(written) == 2
+    assert cli.main(["story", "--record-only", "--pods", "1"]) == 0  # another pod count: recorded
+    assert len(written) == 3
 
     def interrupted(_self: object) -> None:
         raise KeyboardInterrupt

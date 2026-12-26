@@ -120,15 +120,16 @@ SITE_DEFECTS: Final[tuple[Defect, ...]] = (
 
 
 def _park(x_m: npt.NDArray[np.float64], y_m: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
-    """Park soil moisture: a wet meadow, a wet stream band, a dry sandy west and a dry knoll (m³/m³)."""
+    """Park soil moisture: a dry sandy west, a wet stream band, a wet meadow and wet soil under the bridge (m³/m³)."""
     values = np.full_like(x_m, PARK_BASE_M3_M3)
     values = np.where(x_m < PARK_SANDY_WEST_X_M, PARK_DRY_M3_M3, values)
     values = np.where((np.abs(y_m - PARK_STREAM_Y_M) < PARK_STREAM_HALF_WIDTH_M) & (x_m > PARK_STREAM_START_X_M),
                       PARK_STREAM_M3_M3, values)  # fmt: skip
     meadow_x, meadow_y = PARK_MEADOW_CENTRE_M
     values = np.where(np.hypot(x_m - meadow_x, y_m - meadow_y) < PARK_MEADOW_RADIUS_M, PARK_MEADOW_M3_M3, values)
-    knoll_x, knoll_y = PARK_KNOLL_CENTRE_M
-    return np.where(np.hypot(x_m - knoll_x, y_m - knoll_y) < PARK_KNOLL_RADIUS_M, PARK_DRY_M3_M3, values)
+    (low_x, low_y), (high_x, high_y) = PARK_UNDER_BRIDGE_LOW_M, PARK_UNDER_BRIDGE_HIGH_M
+    under = (x_m >= low_x) & (x_m <= high_x) & (y_m >= low_y) & (y_m <= high_y)
+    return np.where(under, PARK_UNDER_BRIDGE_M3_M3, values)
 
 
 Raster = Callable[[npt.NDArray[np.float64], npt.NDArray[np.float64]], npt.NDArray[np.float64]]
@@ -272,18 +273,23 @@ PATCHY_STRIP_Y_M: Final = -100.0
 PATCHY_STRIP_HALF_WIDTH_M: Final = 10.0
 
 
+#: The story park (T15): 200 m x 200 m with four zones, large against the 10 m map cells.
+SITE_TERRAIN_SIZE_M: Final = 200.0
 PARK_BASE_M3_M3: Final = 0.18
 PARK_DRY_M3_M3: Final = 0.07
-PARK_SANDY_WEST_X_M: Final = -120.0
+PARK_SANDY_WEST_X_M: Final = -40.0
 PARK_STREAM_M3_M3: Final = 0.32
-PARK_STREAM_Y_M: Final = -110.0
-PARK_STREAM_HALF_WIDTH_M: Final = 18.0
-PARK_STREAM_START_X_M: Final = -60.0
+PARK_STREAM_Y_M: Final = -65.0
+PARK_STREAM_HALF_WIDTH_M: Final = 10.0
+PARK_STREAM_START_X_M: Final = -40.0
 PARK_MEADOW_M3_M3: Final = 0.38
-PARK_MEADOW_CENTRE_M: Final = (110.0, 90.0)
-PARK_MEADOW_RADIUS_M: Final = 55.0
-PARK_KNOLL_CENTRE_M: Final = (-40.0, 120.0)
-PARK_KNOLL_RADIUS_M: Final = 35.0
+PARK_MEADOW_CENTRE_M: Final = (60.0, 55.0)
+PARK_MEADOW_RADIUS_M: Final = 30.0
+#: Wet soil under the west half of the bridge deck, where no garage roof is in between (the deck spans
+#: x -18…18 m, y -5…5 m; the garage roof starts at x = 2 m).
+PARK_UNDER_BRIDGE_M3_M3: Final = 0.35
+PARK_UNDER_BRIDGE_LOW_M: Final = (-18.0, -5.0)
+PARK_UNDER_BRIDGE_HIGH_M: Final = (2.0, 5.0)
 
 
 def _patchy(x_m: npt.NDArray[np.float64], y_m: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
@@ -347,11 +353,11 @@ SCENES: Final[tuple[SceneSpec, ...]] = (
     SceneSpec(
         "bridge_garage_park",
         "Story demo site (T14): a 36 m bridge deck over a parking garage that sticks out to the south, eight"
-        " defects in deck and roof (two stacked), in a 400 m park of varied soil moisture; four imaging pods and"
-        " one neutron pod.",
+        " defects in deck and roof (two stacked), in a 200 m park of varied soil moisture with wet soil under the"
+        " bridge; four imaging pods and one neutron pod.",
         ("c01", "c02", "c03", "c04", "c05"),
         ((-10.0, 0.0), (6.0, 0.0), (9.0, -8.5), (13.5, 1.0), (40.0, 40.0)),
-        terrain_size_m=SOIL_TERRAIN_SIZE_M,
+        terrain_size_m=SITE_TERRAIN_SIZE_M,
         moisture=_park,
         default_moisture_m3_m3=PARK_BASE_M3_M3,
         solids=site_solids(),

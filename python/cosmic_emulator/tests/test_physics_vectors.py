@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from cosmic_emulator import shielding
 from cosmic_emulator.models import muon, neutron
 
 Loader = Callable[[str], Any]
@@ -200,3 +201,29 @@ def test_neutron_footprint(load_vector: Loader) -> None:
                 total = neutron.cumulative_weight(neutron.R_MAX_M, *args, intervals=FOOTPRINT_INTERVALS)
                 check(name, tolerance, case, "integral_0_600", total)
                 check(name, tolerance, case, "r86_m", neutron.footprint_radius_m(*args, FOOTPRINT_INTERVALS))
+
+
+def test_neutron_shielding(load_vector: Loader) -> None:
+    document = load_vector("physics_neutron_shielding.json")
+    constants = document["constants"]
+    assert constants["exponent"] == shielding.ELEVATION_EXPONENT
+    assert constants["attenuation_length_kg_m2"] == shielding.ATTENUATION_LENGTH_KG_M2
+    for name, tolerance, cases in groups(document):
+        for case in cases:
+            if name == "elevation_cdf":
+                actual = float(shielding.elevation_cdf(case["elevation_rad"], case["exponent"]))
+                check(name, tolerance, case, "cdf", actual)
+            elif name == "elevation_inverse_cdf":
+                actual = float(shielding.elevation_inverse_cdf(case["share"], case["exponent"]))
+                check(name, tolerance, case, "elevation_rad", actual)
+            elif name == "cell_elevation":
+                cells = shielding.directions(case["cells"], 1, case["exponent"])
+                elevation = float(np.arcsin(cells[case["cell"], 2]))
+                check(name, tolerance, case, "elevation_rad", elevation)
+            elif name == "factor":
+                thickness = np.array(case["mass_thickness_kg_m2"])
+                actual = float(shielding.shielding_factor(thickness, case["attenuation_length_kg_m2"]))
+                check(name, tolerance, case, "factor", actual)
+            else:
+                actual = shielding.footprint_mean(np.array(case["weights"]), np.array(case["factors"]))
+                check(name, tolerance, case, "mean", actual)

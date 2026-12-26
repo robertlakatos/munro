@@ -467,3 +467,46 @@ Add one entry per question. The user answers here or in the linked issue.
   7. **Moisture map source.** Only the neutron pod, while it rides on the carrier's deck, feeds the moisture map. The first full recording used every pod's neutron counts: the four imaging pods (240 h under the structures) and the neutron pod parked at the depot between rounds swamped the 2 h park stops in every cell through the ≈ 190 m footprint, and the map came out nearly uniform. The imaging pods also stand under concrete, which shields their soil footprint (not modelled by the neutron model, so their counts would mislead a real map too).
 - Temporary choice: as listed.
 - Answer: decided by the agent (T14), within the user's request.
+
+## Q58 – Shielded neutron model: sources and approximations (T15, 2026-12-25)
+
+- Question: how should the neutron model treat a structure above the soil, so the story demo can show whether wet soil under the bridge reaches the detector? The user chose to extend the model with a cited shielding term rather than keep it a documented limit.
+- Options: (a) the cosmogenic-nuclide treatment of geometric shielding. Production follows the flux (Dunne et al. 1999), the angular distribution is sin^2.3 (Balco 2007, `skyline.m`), and attenuation is exp(−X/Λ) with Λ = 160 g/cm². The factor scales each soil point's contribution in the footprint. (b) Neutron transport through concrete with a Monte Carlo code (URANOS, MCNP). ADR-0005 keeps this out of the product. (c) No change.
+- Recommendation: (a), `docs/physics_models.md` §4.8, model 0.4.0. Approximations and their effect:
+  1. **Λ.** Λ = 160 g/cm² is taken from a secondary source (Davies 2022, citing Gosse and Phillips 2001 and Balco et al. 2008, neither readable here). Davies gives 121–170 g/cm² for rock. At the story deck S is 0.36 / 0.43 / 0.45 for Λ = 121 / 160 / 170.
+  2. **Materials.** Concrete, steel and water use the rock Λ in g/cm². Concrete is close to rock in composition; the steel plate and the water pocket are small parts of the deck.
+  3. **What stays out.** Neutrons produced, moderated or reflected in the structure (hydrogen in concrete adds a signal of its own), and the structure between the soil and the detector. A CRNS reading under a structure is therefore a model estimate, not validated against measurements.
+  4. **Golden data.** The model change lowers the expected neutron rates of pods under structures: `bridge_underpass` by 21 %, `slab` and `slab_void` by 10 %, the people of `crowd` and `person_near_detector` by 0.3 %. The golden data were regenerated for model 0.4.0; the muon rates are unchanged. The tables must be rebuilt for the new model version (`tools/build_tables.py`).
+  5. **Onboard correction.** The moisture mapper uses the same factor from the as-designed boxes (never the defects or the truth). It weights each cell by S and divides the counts by the footprint mean of S, so a shielded pod does not read the soil as wetter. The module's own cell uses the mean S of the cell.
+- Temporary choice: (a).
+- Answer: model extension chosen by the user (2026-12-25); the agent's recommendation for the details was accepted by the user (2026-12-25).
+
+## Q59 – Pod count and the one-pod deck mission (T15, 2026-12-25)
+
+- Question: how should the story mission work with a chosen number of pods, and in particular with a single pod? The user asked for a configurable pod count: with one pod, nothing needs relocating, and the robot should survey soil moisture and the structures step by step on its own. The exposure per stop should be configurable (`--measure-h`, `--park-stop-h`), with defaults that keep the T14 image quality.
+- Options: (a) N ≥ 2: N − 1 imaging pods placed round by round and one neutron pod for the park, as in T14. N = 1: the pod stays on the deck. The carrier stops so that the pod stands right above each imaging position, measures there for `measure_h`, then does the park stops, then returns. (b) N = 1 places and picks the single pod at every position, as the imaging campaign does with k = 1. (c) N = 1 imaging only, no park.
+- Recommendation: (a). It is what the user described, and it lets one pod measure neutrons under the bridge, which answers the user's second question (Q58, guide). Details:
+  1. **Positions.** The same coverage plan as with more pods (93 positions, 2-fold coverage). A position where the carrier body (radius 0.46 m plus 0.15 m clearance) does not fit with the pod above it is left out: 4 of 93, next to the abutments and columns. Their cells stay covered once instead of twice.
+  2. **Order.** Nearest position first by straight-line distance, starting after the survey loop; then the park stops in the serpentine order of T14.
+  3. **Height.** The pod measures 0.474 m higher than on the ground. The muon mappers use the actual pose, so the maps need no change; the neutron module height enters the height correction (§4.4).
+  4. **Moisture map.** The one pod rides on the deck all the time, so every housekeeping interval feeds the moisture map, including the 10 h stops under the structures. The design shielding correction (Q58 item 5) keeps those stops from reading the soil as wetter.
+  5. **Duration.** 89 positions × 10 h + 64 park stops × 2 h + driving = 1 019 h (42.5 days) of real time, recorded in one process in about 16 minutes.
+  6. **Result** (guide, "What to expect"): 6 of 8 defects found, against 5 of 8 with five pods. The moisture map is worse: the 890 h under and around the structures outweigh the 128 h in the park and pull the map towards the middle (RMS 0.084 m³/m³, correlation 0.49, against 0.066 and 0.78). Weighing each location once in the mapper, or longer park stops, would balance it; left for later.
+- Temporary choice: (a).
+- Answer: pod count and configurable exposure chosen by the user (2026-12-25); the one-pod deck mission as described was confirmed by the user (2026-12-25).
+
+## Q60 – Map accuracy against the reference (T15, 2026-12-25)
+
+- Question: what number should the page show for how well Munro's map agrees with the reference as the survey goes on? The task card first said: the weighted distance after the best scale fit, both smoothed alike.
+- Options, final values of the five-pod recording (deck / roof):
+  - (A) Relative L2 distance after the best scale fit, map smoothed like the display: 93 % / 93 % error. The map's statistical noise (0.5 % per smoothed cell after ten days, exactly as predicted from the counts) spread over the whole deck outweighs defects that cover a few square metres. The error barely moves.
+  - (B) As (A), with the map's offset removed, a 1 m edge band left out, and only the ≥ 3σ cells compared: 67 % / 62 % error. It falls, but its meaning is indirect (it mixes position with a fitted scale).
+  - (C) Overlap (IoU, intersection over union) of the cells the map flags at ≥ 3σ with the reference's defect cells, sign included.
+- The agent first chose (B). The user asked for a number that measures the overlap exactly (2026-12-25), so the page now shows (C). Details:
+  1. **Map cells.** The map is smoothed like the display (±0.5 m) and its weighted mean over the layer is removed, because the zero of the map is not calibrated. A cell is flagged where it reaches 3σ, the same threshold that counts a defect as found. It carries its sign: + more muons, − fewer.
+  2. **Defect cells.** Truth and design differ by more than 4 kg/m², the value above which the player draws the reference opaque. Each cell carries the sign the map should show.
+  3. **Overlap.** Cells in both with the same sign, divided by the cells in either. A 1 m band along the edges is left out, where rays that leave through the side faces bias the map by a few per cent.
+  4. **Moisture.** The moisture map stays an RMS difference in m³/m³. Each neutron count averages the soil over about 190 m, so the map has no sharp zones. An overlap of wet and dry zones with fixed bounds (≥ 0.27 and ≤ 0.125 m³/m³) would be 5 % / 3 % with five pods and 0 % with one, which says little.
+  5. **What keeps the overlap low.** The honeycombed patches and the thin delamination are defect cells the map never flags. The smoothing widens or narrows a flagged spot against the exact outline. The results are in the guide.
+- Temporary choice: (C), `cosmic_live.story.gold.map_overlap`.
+- Answer: an exact overlap measure was asked for by the user (2026-12-25); IoU with the details above was chosen by the agent.

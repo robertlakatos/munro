@@ -4,7 +4,7 @@
   "provenance": "own_model",
   "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
   "generator": "tools/make_golden.py",
-  "model_version": "0.3.0",
+  "model_version": "0.4.0",
   "scene_sha256": "36041a83890adec68b30b7ce990b8520e1ab4c24ae6e794e8f661e5799145659",
   "environment_sha256": "96730138be489cbaaedcaf37c9d92e44135f4a6de2aab1539736c6c22773961d",
   "muon_theta_max_deg": 80.0,
@@ -222,9 +222,9 @@
         ]
       },
       "neutron": {
-        "expected_rate_hz": 0.1764860561,
+        "expected_rate_hz": 0.1396792513,
         "gamma_rate_hz": 0.0,
-        "pulse_rate_hz": 0.1764860561,
+        "pulse_rate_hz": 0.1396792513,
         "footprint_radius_m": 162.2206123,
         "footprint_soil_moisture_m3_m3": 0.200000003
       }
@@ -404,9 +404,9 @@
         ]
       },
       "neutron": {
-        "expected_rate_hz": 0.1764860561,
+        "expected_rate_hz": 0.1371841153,
         "gamma_rate_hz": 0.0,
-        "pulse_rate_hz": 0.1764860561,
+        "pulse_rate_hz": 0.1371841153,
         "footprint_radius_m": 162.2206123,
         "footprint_soil_moisture_m3_m3": 0.200000003
       }
@@ -586,9 +586,9 @@
         ]
       },
       "neutron": {
-        "expected_rate_hz": 0.1764860561,
+        "expected_rate_hz": 0.1396792513,
         "gamma_rate_hz": 0.0,
-        "pulse_rate_hz": 0.1764860561,
+        "pulse_rate_hz": 0.1396792513,
         "footprint_radius_m": 162.2206123,
         "footprint_soil_moisture_m3_m3": 0.200000003
       }

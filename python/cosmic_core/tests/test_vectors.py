@@ -32,6 +32,7 @@ VECTOR_OWNERS = {
     "physics_neutron_calibration.json": "T06",
     "physics_neutron_corrections.json": "T06",
     "physics_neutron_footprint.json": "T06",
+    "physics_neutron_shielding.json": "T15",
 }
 
 #: Largest tolerance a physics vector may state (task card T05: 1e-12 for direct formulas,
