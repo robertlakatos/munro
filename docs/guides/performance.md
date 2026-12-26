@@ -59,20 +59,21 @@ The reference backend stays the default in every other test.
 cd python && uv run python ../tools/benchmark_backends.py --scene ../scenes/slab_void/scene.usda --pods 1 2 4 8 --duration-s 3
 ```
 
-Measured on 2026-12-24 on an NVIDIA DGX Spark: Cortex-X925, 20 cores, aarch64; NVIDIA GB10 GPU; Python 3.12; Warp 1.20.1.
+Measured on 2026-12-26 on an NVIDIA DGX Spark: Cortex-X925, 20 cores, aarch64; NVIDIA GB10 GPU; Python 3.12; Warp 1.20.1; muon model 0.5.0.
 
 | Backend | 1 pod | 2 pods | 4 pods | 8 pods |
 | --- | --- | --- | --- | --- |
-| reference | 98 ms (x10.2) | 197 ms (x5.1) | 425 ms (x2.4) | 941 ms (x1.1) |
-| warp cpu, host rng | 38 ms (x26.1) | 77 ms (x13.0) | 152 ms (x6.6) | 309 ms (x3.2) |
-| warp cpu, device rng | 34 ms (x29.8) | 67 ms (x14.8) | 139 ms (x7.2) | 276 ms (x3.6) |
-| warp cuda, host rng | 67 ms (x14.9) | 123 ms (x8.2) | 254 ms (x3.9) | 505 ms (x2.0) |
-| warp cuda, device rng | 57 ms (x17.6) | 113 ms (x8.9) | 238 ms (x4.2) | 460 ms (x2.2) |
+| reference | 201 ms (x5.0) | 451 ms (x2.2) | 1093 ms (x0.9) | 3520 ms (x0.3) |
+| warp cpu, host rng | 61 ms (x16.3) | 125 ms (x8.0) | 257 ms (x3.9) | 498 ms (x2.0) |
+| warp cpu, device rng | 56 ms (x18.0) | 114 ms (x8.8) | 228 ms (x4.4) | 461 ms (x2.2) |
+| warp cuda, host rng | 143 ms (x7.0) | 279 ms (x3.6) | 592 ms (x1.7) | 1140 ms (x0.9) |
+| warp cuda, device rng | 137 ms (x7.3) | 267 ms (x3.7) | 563 ms (x1.8) | 1083 ms (x0.9) |
 
 The results:
-- **Warp on the CPU** is 2.6 to 3.4 times faster than the reference. It keeps up with time acceleration 100 for 8 pods with a margin of 3.
-- **The pose cache** is part of both rows. Without it (the T06 code) the reference needed 172, 335, 739 and 1577 ms for 1, 2, 4 and 8 pods; with it, 98 to 941 ms.
-- **CUDA** is slower than the CPU kernels at these sizes. Each 0.1 s step of a pod traces a few hundred rays, so the launch and copy overhead dominates. The GPU pays off with larger batches: longer steps, higher acceleration, or the Isaac Sim extension (T11), which keeps the scene on the GPU.
-- **What remains** for Warp on the CPU is the host-side transport and message building, about 60 % of the time. Moving the range tables into kernels would be the next step.
+- **Warp on the CPU** is 3.3 to 7 times faster than the reference. It keeps up with time acceleration 100 for 8 pods with a margin of 2.
+- **Since model 0.5.0 (T16)** every generated muon is traced through the scene and scattered before the 3-plane test (`docs/physics_models.md` §2.4), about 7 times as many rays as before, when only lines through the three planes were traced. Measured with model 0.4.0 (2026-12-24), Warp on the CPU with host random numbers needed 38, 77, 152 and 309 ms for 1, 2, 4 and 8 pods, and the reference 98, 197, 425 and 941 ms. The reference no longer keeps up with time acceleration 100 for four pods or more; use Warp there. No prefilter skips lines before transport, because any such cut would have to be proven not to bias the rate.
+- **The pose cache** is part of both rows: the neutron model is evaluated once per pose.
+- **CUDA** is slower than the CPU kernels at these sizes. Each 0.1 s step of a pod traces a few hundred rays, so the launch and copy overhead and the host-side transport dominate. The GPU pays off with larger batches: longer steps, higher acceleration, or the Isaac Sim extension (T11), which keeps the scene on the GPU.
+- **What remains** for Warp on the CPU is the host-side transport (energy loss and scattering of every muon) and message building. Moving the range tables into kernels would be the next step.
 
 The numbers depend on the machine. CI checks the equivalence, not the speed.
