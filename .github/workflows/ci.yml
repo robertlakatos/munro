@@ -42,7 +42,9 @@ jobs:
   python-quality:
     name: python-quality
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # T16: every muon is traced and scattered before the 3-plane test, and the scatter-first slab
+    # test runs 10^5 events per thickness; pytest alone now takes longer than the former 20 minutes.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: python
