@@ -202,3 +202,14 @@ def moisture_error(moisture_m3_m3: FloatArray, gold: FloatArray) -> tuple[float,
         return None
     difference = moisture_m3_m3[mapped] - gold[mapped]
     return float(np.sqrt(np.mean(difference * difference))), float(mapped.mean())
+
+
+def constant_moisture_error(moisture_m3_m3: FloatArray, gold: FloatArray) -> float | None:
+    """RMS error of the best constant map over the cells the map covers (the spread of the gold there).
+
+    The baseline for :func:`moisture_error`: a map that knows only the mean moisture of those cells.
+    """
+    mapped = np.isfinite(moisture_m3_m3)
+    if not mapped.any():
+        return None
+    return float(np.std(gold[mapped]))
