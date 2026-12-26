@@ -59,37 +59,41 @@ The carrier is the concept model `assets/munro_carrier_v0` (QUESTIONS.md Q55).
 
 ## What to expect
 
-Results of the two recordings made with the default exposures (10 h per imaging position, 2 h per park stop). Times are real time; "first found" is when the map first showed the defect at ≥ 3σ.
+Results of the two recordings made with the default exposures (10 h per imaging position, 2 h per park stop), recorded again with muon model 0.5.0 (T16: every muon is scattered before the 3-plane test, `docs/physics_models.md` §2.4). Times are real time; "first found" is when the map first showed the defect at ≥ 3σ.
 
 | | 5 pods (default) | 1 pod on the deck |
 | --- | --- | --- |
 | Mission | 245 h (10.2 days) | 1 019 h (42.5 days) |
 | Imaging positions | 93 | 89 (4 left out: the carrier does not fit next to the abutments and columns) |
-| Recording time (20-core CPU) | 4.5 min (5 processes) | 16 min (1 process) |
-| Defects found at the end | 5 of 8 | 6 of 8 |
-| Overlap (IoU) at the end, deck / roof | 23 % / 33 % | 19 % / 35 % |
+| Recording time (20-core CPU, shared with other jobs) | about 11 min (5 processes) | about 30 min (1 process) |
+| Defects found at the end | 7 of 8 | 6 of 8 |
+| Overlap (IoU) at the end, deck / roof | 26 % / 36 % | 20 % / 38 % |
 | Soil moisture at the end: RMS against the reference, correlation | 0.066 m³/m³, 0.78 | 0.084 m³/m³, 0.49 |
+| Soil moisture: RMS of a constant map (the reference's mean over the same cells) | 0.084 m³/m³ | 0.084 m³/m³ |
+| Shared fit of the layer maps, coefficient c of ln T_design (QUESTIONS.md Q56) | 0.030 (0.132 with model 0.4.0) | 0.047 |
 
 | Defect | Where | 5 pods: result, first found | 1 pod: result, first found |
 | --- | --- | --- | --- |
-| Air void, 1.6 m × 1.2 m × 0.4 m | deck, open span | +14.0σ, day 3.6 | +16.1σ, day 2.2 |
-| Steel plate, 1.2 m × 1.2 m × 8 cm | deck, open span | −10.2σ (fewer muons), day 3.1 | −7.8σ, day 0.8 |
-| Water-filled pocket | deck, above the garage | +5.6σ, day 4.5 | +5.7σ, day 9.3 |
-| Thin delamination, 6 cm | deck, above the garage | +2.95σ: not found at the end (≥ 3σ for a while from day 9.1) | +3.2σ, day 24.9 |
-| Air void | roof, under the bridge | +4.7σ, day 6.2 | +4.2σ, day 9.3 |
-| Air void | roof, beside the bridge | +10.4σ, day 0.5 | +10.0σ, day 17.2 |
-| Honeycombed concrete, 2 m × 2 m | deck, open span | +2.3σ, not found | +2.1σ, not found |
-| Honeycombed concrete | roof, under the bridge | +1.3σ, not found | +1.8σ, not found (≥ 3σ briefly on day 13) |
+| Air void, 1.6 m × 1.2 m × 0.4 m | deck, open span | +14.6σ, day 3.4 | +15.1σ, day 2.8 |
+| Steel plate, 1.2 m × 1.2 m × 8 cm | deck, open span | −9.6σ (fewer muons), day 3.2 | −8.0σ, day 0.8 |
+| Water-filled pocket | deck, above the garage | +6.5σ, day 6.1 | +5.8σ, day 9.3 |
+| Thin delamination, 6 cm | deck, above the garage | +3.5σ, day 4.8 | +2.5σ: not found at the end (≥ 3σ for a while from day 25.5) |
+| Air void | roof, under the bridge | +6.2σ, day 6.1 | +4.2σ, day 9.3 |
+| Air void | roof, beside the bridge | +10.9σ, day 0.6 | +10.3σ, day 17.3 |
+| Honeycombed concrete, 2 m × 2 m | deck, open span | +4.1σ, day 5.3 | +4.0σ, day 31.4 |
+| Honeycombed concrete, 1.6 m × 1.6 m | roof, under the bridge | +2.1σ, not found | +2.6σ, not found (≥ 3σ for a while from day 13.1) |
 
-- **Overlap.** It starts at 0 % and rises in steps as defects appear. With five pods, the deck reaches 20 % on day 4 and 28 % on day 7, then settles at 23 %. The roof reaches 27 % on day 1 (the void beside the bridge) and 33 % at the end. It stays well below 100 % for two reasons, both visible on the page (end of the five-pod recording):
-  - **Defects the muons cannot show.** The map covers the defects it finds almost cell for cell: the deck void 24 of 24 cells, the steel plate 16 of 16, the water pocket 16 of 24, the roof voids 14 of 16 and 23 of 24. But the two honeycombed patches and the thin delamination make up 144 of the deck's 208 defect cells and 36 of the roof's 76, and the map flags almost none of them.
-  - **Blurred outlines.** Of the 77 deck cells the map flags outside any defect, 59 lie within 1 m of one: the strong spots come out wider than the defect, because of the ±0.5 m smoothing and the angular spread of the muons. The halo grows as the signal strengthens, which is why the deck overlap falls slightly after day 7.
-  - With one pod, the delamination reaches 3σ over its whole footprint (the defect list counts it as found) but in no single cell, so it adds nothing to the overlap.
+Before T16 (model 0.4.0) the two honeycombed patches were not found (+2.3σ and +1.3σ with five pods), nor was the delamination (+2.95σ). The emulator then lost the muons that scattering carries into the tracker's acceptance. Those are mostly low-energy muons, and the honeycombs let through just such muons, so their signal was weakened most.
+
+- **Overlap.** It starts at 0 % and rises in steps as defects appear. With five pods, the deck reaches 19 % on day 4 and 27 % on day 7, then settles at 26 %. The roof reaches 24 % on day 1 (the void beside the bridge) and 36 % at the end. It stays well below 100 % for two reasons, both visible on the page (end of the five-pod recording):
+  - **Defects found over their footprint, not cell by cell.** The map covers the strong defects almost cell for cell: the deck void 24 of 24 cells, the steel plate 16 of 16, the water pocket 16 of 24, the roof voids 16 of 16 and 23 of 24. The two honeycombed patches and the thin delamination make up 144 of the deck's 208 defect cells and 36 of the roof's 76. The deck honeycomb and the delamination now reach 3σ over their whole footprint, but only 14 of their 144 cells reach it alone, and the roof honeycomb none of its 36.
+  - **Blurred outlines.** Of the 62 deck cells the map flags outside any defect, 47 lie within 1 m of one: the strong spots come out wider than the defect, because of the ±0.5 m smoothing and the angular spread of the muons.
+  - With one pod, the delamination reaches 3σ over its whole footprint for a while but ends below it.
 - **One pod against five.** With the same 10 h per position, one pod ends with about the same image quality but takes four times as long. It finds the defects in a different order: it measures the nearest positions first, so the open span comes first and the garage later.
 - **Stacked defects separate.** The water pocket in the deck and the void in the roof below it sit on the same vertical line; each shows in its own layer map.
-- **The two honeycombed patches are out of reach.** Lighter concrete lets through only muons that would have barely made it anyway; they arrive at the pod with little energy and scatter, so they no longer point back at the patch (QUESTIONS.md Q56). The reference shows them; Munro's map does not. That is the honest answer for a ten-day campaign.
+- **The honeycombed patches are at the limit.** Lighter concrete lets through mostly muons that would have barely made it anyway; they arrive at the pod with little energy and scatter. The deck patch (2 m × 2 m, under nothing else) shows at 4σ over its footprint but hardly in single cells. The roof patch is smaller (1.6 m × 1.6 m) and lies under the deck as well, so its muons cross 1.1 m of concrete; it stays at 2–2.6σ (QUESTIONS.md Q56).
 - **The park map, five pods.** The neutron pod maps the park while it rides on the deck between the imaging rounds. The map shows the dry sandy west, the wet meadow in the north-east and the wet stream band in the south; each neutron count averages the soil over about 190 m, so the zones come out smooth and their contrast reduced (map 0.10–0.33 against 0.07–0.40 in the reference).
-- **The park map, one pod.** The single pod also feeds the moisture map during the 890 h it spends under and around the structures, seven times its 128 h in the park. Those readings average the soil over the same 190 m and pull the whole map towards the site's middle: the map spans only 0.14–0.25, correlation 0.49. More park time per stop (`--park-stop-h`) or a mapper that weighs each location once would balance it; the T14 choice to map the park only with the pod on the deck (Q57) avoids this with five pods.
+- **The park map, one pod.** The single pod also feeds the moisture map during the 890 h it spends under and around the structures, seven times its 128 h in the park. Those readings average the soil over the same 190 m and pull the whole map towards the site's middle: the map spans only 0.14–0.25, correlation 0.49. Its RMS error, 0.084 m³/m³, is the same as that of a constant map at the reference's mean, so as a number it is no better than knowing the average; only the correlation shows that the zones point the right way. With five pods the error, 0.066, is a fifth below the constant map's. More park time per stop (`--park-stop-h`) or a mapper that weighs each location once would balance it; the T14 choice to map the park only with the pod on the deck (Q57) avoids this with five pods.
 
 ### Wet soil under the bridge: do its neutrons reach the detector?
 
