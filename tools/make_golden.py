@@ -19,8 +19,20 @@ deterministic quadrature:
       R_accepted = Σ w_Ω cos θ · Σ_cells A_cell · J(E_lo, θ)
       R_reached  = Σ w_Ω cos θ · Σ_cells A_cell · J(max(E_lo, m_μ + T_needed), θ),
 
-  the expectation of what the emulator's ``MuonTruth`` stream counts (every truth message is an
-  accepted line; ``reached_detector`` marks the reached ones). Transmission per bin is their ratio.
+  the expectation of what the emulator counts in its ``MuonTruth`` stream among the truths whose
+  straight line is accepted (``reached_detector`` marks the reached ones). Transmission per bin is
+  their ratio.
+* **muon events after scattering** (sections 2.4, 3.4, 5.1; T16): every muon crossing the generation
+  plane is slowed down to the top face of the tracker, scattered there (Highland), and counts with the
+  probability that its scattered line fires a bar in every plane:
+
+      R_event = Σ w_Ω cos θ · J(E_lo, θ) · A · ⟨1[E_face ≥ T_threshold(scattered)] · P_fire⟩,
+
+  where A is the emulator's generation area and ⟨·⟩ averages over the entry point, the energy (drawn by
+  inverting J) and the two projected scattering angles (Box-Muller). The average uses a deterministic
+  Kronecker sequence (QMC_POINTS per direction node, see ``kronecker``), not random numbers. P_fire is
+  exact: a bar crossed over a length L fires with probability P(N ≥ threshold), N Poisson with mean
+  light yield × L, and the event needs a fired bar in every plane.
 * **neutrons** (section 4): the expected neutron rate at the module and the gamma background rate of
   the response table; their sum is the expected pulse rate.
 
@@ -57,7 +69,7 @@ from cosmic_emulator.poses import Pose
 
 FloatArray = npt.NDArray[np.float64]
 
-FORMAT_VERSION: Final = 1
+FORMAT_VERSION: Final = 2
 #: Suggested pod positions (x, y) in metres of ``capsule_footprint`` (scenes/README.md); z = 0, yaw 0.
 SCENE_PODS: Final[dict[str, dict[str, tuple[float, float]]]] = {
     "open_sky": {"c01": (0.0, 0.0)},
@@ -80,16 +92,25 @@ FLUX_ENERGY_NODES: Final = 4097
 
 @dataclass(frozen=True)
 class Resolution:
-    """Quadrature resolution: nodes per direction bin and the Fibonacci lattice (points, generator) per direction."""
+    """Quadrature resolution.
+
+    Nodes per direction bin, the Fibonacci lattice (points, generator) per direction, and the number of
+    Kronecker points per direction node for the event rate after scattering.
+    """
 
     cos_nodes: int
     phi_nodes: int
     lattice: tuple[int, int]
+    event_points: int
 
 
 #: Consecutive Fibonacci numbers F18 = 2584, F17 = 1597 and F16 = 987, F15 = 610.
-FINE: Final = Resolution(cos_nodes=6, phi_nodes=8, lattice=(2584, 1597))
-COARSE: Final = Resolution(cos_nodes=3, phi_nodes=4, lattice=(987, 610))
+FINE: Final = Resolution(cos_nodes=6, phi_nodes=8, lattice=(2584, 1597), event_points=2048)
+COARSE: Final = Resolution(cos_nodes=3, phi_nodes=4, lattice=(987, 610), event_points=512)
+#: Dimensions of the event-rate average: entry point (2), energy (1), scattering angles (2).
+EVENT_DIMENSIONS: Final = 5
+#: Fixed-point iterations for the generalised golden ratio (converges to double precision long before).
+GOLDEN_RATIO_ITERATIONS: Final = 64
 
 
 @dataclass
@@ -210,6 +231,86 @@ def muon_rates(
     return result
 
 
+def kronecker(count: int, dimensions: int) -> FloatArray:
+    """Points frac(1/2 + n α) of the Kronecker sequence with α_i = φ_d^-i, n = 0 … count - 1.
+
+    φ_d is the real root of x^(d+1) = x + 1 (the generalised golden ratio): the additive recurrence
+    with these α fills [0, 1)^d with low discrepancy (M. Roberts, "The unreasonable effectiveness of
+    quasirandom sequences", 2018). No coordinate is ever 0 or 1, since the α_i are irrational.
+    """
+    phi = 2.0
+    for _ in range(GOLDEN_RATIO_ITERATIONS):
+        phi = (1.0 + phi) ** (1.0 / (dimensions + 1))
+    alpha = np.power(1.0 / phi, np.arange(1, dimensions + 1))
+    result: FloatArray = np.mod(0.5 + np.arange(count)[:, np.newaxis] * alpha[np.newaxis, :], 1.0)
+    return result
+
+
+def fire_probability(length_m: FloatArray, boxes: detector.BarBoxes, model: detector.HitModel) -> FloatArray:
+    """Probability of a fired bar in every plane (section 5.1), exactly, for each row of bar path lengths."""
+    mean_pe = model.light_yield_pe_per_mm * length_m * detector.MM_PER_M
+    below = np.zeros_like(mean_pe)
+    term = np.exp(-mean_pe)
+    for k in range(math.ceil(model.threshold_pe)):
+        below += term
+        term = term * mean_pe / (k + 1)
+    fires = np.clip(1.0 - below, 0.0, 1.0)
+    result = np.ones(len(length_m))
+    for plane in range(detector.PLANES):
+        result *= 1.0 - np.prod(1.0 - fires[:, boxes.plane == plane], axis=1)
+    return result
+
+
+def event_rate(emulator: Emulator, scene: RayScene, pose: Pose, resolution: Resolution) -> float:
+    """Expected ``MuonEvent`` rate of one pod after scattering, Hz (T16)."""
+    boxes = emulator.boxes
+    backend = emulator.backend
+    tables = emulator.tables.energy_threshold
+    source = emulator.source
+    flux = IntegralFlux(source.energy_lo_gev, source.energy_max_gev)
+    axis_u, axis_v, low, high, z_plane = emulator._region(pose)
+    area_m2 = float(np.prod(high - low))
+    offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+    rotation = pose.rotation_matrix()
+    points = kronecker(resolution.event_points, EVENT_DIMENSIONS)
+    uv = low + points[:, :2] * (high - low)
+    entry = uv[:, :1] * axis_u + uv[:, 1:2] * axis_v
+    entry[:, 2] = z_plane
+    local_entry = (entry - np.asarray(pose.translation_m)) @ rotation - offset
+    radius = np.sqrt(-2.0 * np.log(points[:, 3]))
+    gauss = radius[:, np.newaxis] * np.column_stack(
+        [np.cos(2 * math.pi * points[:, 4]), np.sin(2 * math.pi * points[:, 4])]
+    )
+    total = 0.0
+    theta_edges = [math.radians(edge) for edge in THETA_EDGES_DEG] + [emulator.theta_max_rad]
+    phi_edges = [math.radians(edge) for edge in PHI_EDGES_DEG]
+    for i in range(len(theta_edges) - 1):
+        for j in range(len(phi_edges) - 1):
+            for cos_theta, phi, weight in direction_nodes(
+                theta_edges[i], theta_edges[i + 1], phi_edges[j], phi_edges[j + 1], resolution
+            ):
+                sin_theta = math.sqrt(1.0 - cos_theta * cos_theta)
+                arrival = np.array([sin_theta * math.cos(phi), sin_theta * math.sin(phi), cos_theta])
+                cumulative = flux.cumulative(cos_theta)
+                # E = J⁻¹(u · J(E_lo)): J falls along the ln E grid, so interpolate on the reversed arrays.
+                u_of_e = np.interp(points[:, 2] * cumulative[0], cumulative[::-1], flux.u[::-1])
+                kinetic_mev = np.exp(u_of_e) * muon.MEV_PER_GEV - muon.MUON_MASS_MEV
+                upward = np.broadcast_to(arrival, entry.shape).copy()
+                segments = backend.segments(scene, entry + RAY_START_OFFSET_M * upward, upward)
+                column = transport.build_column(segments, scene.solids)
+                at_face = transport.arrival(column, tables, kinetic_mev)
+                width = transport.scattering_width_rad(column, at_face)
+                travel = -upward
+                scattered = transport.rotate_directions(travel, width * gauss[:, 0], width * gauss[:, 1]) @ rotation
+                alive = np.isfinite(at_face.kinetic_energy_mev)
+                face_mev = np.where(alive, at_face.kinetic_energy_mev, 0.0)
+                reached = alive & (face_mev >= transport.detector_threshold_mev(tables, scattered[:, 2]))
+                lengths, _ = backend.bar_path_lengths(local_entry, scattered, boxes)
+                probability = np.where(reached, fire_probability(lengths, boxes, emulator.hit_model), 0.0)
+                total += weight * cos_theta * float(cumulative[0]) * area_m2 * float(np.mean(probability))
+    return total
+
+
 def sha256_of(path: Path) -> str:
     """Hex SHA-256 of a file."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -233,6 +334,8 @@ def golden_for_scene(scene_dir: Path, pods: dict[str, tuple[float, float]], tabl
     for capsule_id, pose in poses.items():
         fine = muon_rates(emulator, scene, pose, FINE)
         coarse = muon_rates(emulator, scene, pose, COARSE)
+        events = event_rate(emulator, scene, pose, FINE)
+        events_coarse = event_rate(emulator, scene, pose, COARSE)
         bins = []
         for (i, j), rates in sorted(fine.items()):
             other = coarse[(i, j)]
@@ -261,6 +364,8 @@ def golden_for_scene(scene_dir: Path, pods: dict[str, tuple[float, float]], tabl
                 "accepted_rate_unc_hz": rounded(abs(accepted - accepted_coarse)),
                 "reached_rate_hz": rounded(reached),
                 "reached_rate_unc_hz": rounded(abs(reached - reached_coarse)),
+                "event_rate_hz": rounded(events),
+                "event_rate_unc_hz": rounded(abs(events - events_coarse)),
                 "bins": bins,
             },
             "neutron": None,
@@ -282,8 +387,9 @@ def golden_for_scene(scene_dir: Path, pods: dict[str, tuple[float, float]], tabl
         "scene": scene_dir.name,
         "provenance": "own_model",
         "description": (
-            "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron "
-            "pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py)."
+            "Expected MuonTruth rates (accepted straight lines, reached muons) per direction bin, the expected "
+            "MuonEvent rate after scattering and the expected neutron pulse rates of every pod, by deterministic "
+            "quadrature of the validated models (tools/make_golden.py)."
         ),
         "generator": "tools/make_golden.py",
         "model_version": MODEL_VERSION,
@@ -297,6 +403,7 @@ def golden_for_scene(scene_dir: Path, pods: dict[str, tuple[float, float]], tabl
         "quadrature": {
             "fine": dataclasses.asdict(FINE),
             "coarse": dataclasses.asdict(COARSE),
+            "event_points": "Kronecker points per direction node for the event rate (see kronecker)",
             "uncertainty": "absolute difference of the fine and the coarse result",
         },
         "capsules": capsules,
@@ -320,8 +427,8 @@ def main(argv: list[str] | None = None) -> int:
         path = args.out / f"{name}.json"
         path.write_text(json.dumps(golden, indent=2) + "\n", encoding="utf-8")
         summary = ", ".join(
-            f"{capsule}: {record['muon']['reached_rate_hz']:.4g} Hz reached"
-            for capsule, record in golden["capsules"].items()
+            f"{capsule}: {muon_record['reached_rate_hz']:.4g} Hz reached, {muon_record['event_rate_hz']:.4g} Hz events"
+            for capsule, muon_record in ((c, r["muon"]) for c, r in golden["capsules"].items())
         )
         print(f"{path}: {summary}")
     return 0

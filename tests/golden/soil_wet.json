@@ -1,10 +1,10 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "scene": "soil_wet",
   "provenance": "own_model",
-  "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
+  "description": "Expected MuonTruth rates (accepted straight lines, reached muons) per direction bin, the expected MuonEvent rate after scattering and the expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
   "generator": "tools/make_golden.py",
-  "model_version": "0.4.0",
+  "model_version": "0.5.0",
   "scene_sha256": "9b75464329dd5863d12aa1742c7478026f251efbf7365be80dcd146ad5f9ad09",
   "environment_sha256": "f97a08be6e6171d9d9ae48197b2483bdfb550a967f9489728b8e06d016f70689",
   "muon_theta_max_deg": 80.0,
@@ -34,7 +34,8 @@
       "lattice": [
         2584,
         1597
-      ]
+      ],
+      "event_points": 2048
     },
     "coarse": {
       "cos_nodes": 3,
@@ -42,8 +43,10 @@
       "lattice": [
         987,
         610
-      ]
+      ],
+      "event_points": 512
     },
+    "event_points": "Kronecker points per direction node for the event rate (see kronecker)",
     "uncertainty": "absolute difference of the fine and the coarse result"
   },
   "capsules": {
@@ -58,6 +61,8 @@
         "accepted_rate_unc_hz": 0.01735596985,
         "reached_rate_hz": 5.491105563,
         "reached_rate_unc_hz": 0.01711501591,
+        "event_rate_hz": 5.434759689,
+        "event_rate_unc_hz": 0.0134246662,
         "bins": [
           {
             "theta_bin": 0,

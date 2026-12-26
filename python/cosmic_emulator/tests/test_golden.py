@@ -1,8 +1,9 @@
 """Golden data (T10): the emulator's Monte Carlo agrees with the quadrature of ``tools/make_golden.py``.
 
 For every scene with a ``tests/golden/<scene>.json`` the emulator runs one long step at the pods'
-suggested positions. The ``MuonTruth`` stream gives the accepted lines and the reached muons per
-direction bin; the neutron pulses give the pulse count. Each count must lie within
+suggested positions. The ``MuonTruth`` messages whose straight line crosses all three planes give the
+accepted lines and the reached muons per direction bin; the ``MuonEvent`` stream gives the event count
+after scattering (T16); the neutron pulses give the pulse count. Each count must lie within
 ``SIGNIFICANCE`` standard deviations of the golden expectation, where the variance is the Poisson
 (or, for the transmission, binomial) variance plus the square of the golden value's own uncertainty.
 """
@@ -19,7 +20,8 @@ from typing import Any, Final
 import numpy as np
 import pytest
 
-from cosmic_emulator import MODEL_VERSION, records
+from cosmic_core.frames import CAPSULE_FOOTPRINT, MUON_DETECTOR_LINK, translation_m
+from cosmic_emulator import MODEL_VERSION, detector, records
 from cosmic_emulator.loader import build_emulator, load_inputs
 from cosmic_emulator.poses import Pose
 
@@ -56,6 +58,18 @@ class Counts:
     reached_bins: dict[tuple[int, int], int] = field(default_factory=dict)
     pulses: int = 0
     neutron_truth_rates: list[float] = field(default_factory=list)
+    events: int = 0
+
+
+def straight_line_accepted(truth: records.MuonTruth, pose: Pose) -> bool:
+    """Whether the truth's unscattered line crosses a bar in every plane (Q33: truth also covers muons scattered in)."""
+    offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
+    rotation = pose.rotation_matrix()
+    entry = (np.array([truth.entry_point]) - np.asarray(pose.translation_m)) @ rotation - offset
+    direction = np.array([truth.direction]) @ rotation
+    boxes = detector.bar_boxes()
+    lengths, _ = detector.bar_path_lengths(entry, direction, boxes)
+    return bool(detector.in_acceptance(lengths, boxes)[0])
 
 
 def bin_of(
@@ -93,7 +107,7 @@ def run_scene(golden: dict[str, Any], repo_root: Path, tables_dir: Path) -> tupl
     topics = {
         records.topic(capsule_id, suffix): (capsule_id, suffix)
         for capsule_id in poses
-        for suffix in (records.MUON_TRUTH, records.NEUTRON_PULSES, records.NEUTRON_TRUTH)
+        for suffix in (records.MUON_EVENTS, records.MUON_TRUTH, records.NEUTRON_PULSES, records.NEUTRON_TRUTH)
     }
     for message in messages:
         if message.topic not in topics:
@@ -101,7 +115,11 @@ def run_scene(golden: dict[str, Any], repo_root: Path, tables_dir: Path) -> tupl
         capsule_id, suffix = topics[message.topic]
         count = counts[capsule_id]
         payload = message.record
-        if isinstance(payload, records.MuonTruth):
+        if isinstance(payload, records.MuonEvent):
+            count.events += 1
+        elif isinstance(payload, records.MuonTruth):
+            if not straight_line_accepted(payload, poses[capsule_id]):
+                continue
             key = bin_of(payload.direction, golden["theta_edges_deg"], golden["phi_edges_deg"])
             count.accepted += 1
             count.accepted_bins[key] = count.accepted_bins.get(key, 0) + 1
@@ -121,7 +139,7 @@ def compare(golden: dict[str, Any], counts: dict[str, Counts], exposure_s: float
     for capsule_id, record in golden["capsules"].items():
         count = counts[capsule_id]
         muon = record["muon"]
-        for name, observed in (("accepted", count.accepted), ("reached", count.reached)):
+        for name, observed in (("accepted", count.accepted), ("reached", count.reached), ("event", count.events)):
             expected = muon[f"{name}_rate_hz"] * exposure_s
             variance = expected + (muon[f"{name}_rate_unc_hz"] * exposure_s) ** 2
             if deviation(observed, expected, variance) > SIGNIFICANCE:
@@ -190,6 +208,8 @@ def test_compare_reports_disagreements() -> None:
                     "accepted_rate_unc_hz": 0.0,
                     "reached_rate_hz": 0.5,
                     "reached_rate_unc_hz": 0.0,
+                    "event_rate_hz": 0.4,
+                    "event_rate_unc_hz": 0.0,
                     "bins": [
                         {
                             "theta_bin": 0,
@@ -205,13 +225,13 @@ def test_compare_reports_disagreements() -> None:
             }
         }
     }
-    good = Counts(1000, 500, {(0, 0): 1000}, {(0, 0): 500}, 100, [0.1])
+    good = Counts(1000, 500, {(0, 0): 1000}, {(0, 0): 500}, 100, [0.1], 400)
     assert compare(golden, {"c01": good}, 1000.0) == []
-    bad = Counts(1300, 900, {(0, 0): 1300}, {(0, 0): 900}, 200, [0.2])
+    bad = Counts(1300, 900, {(0, 0): 1300}, {(0, 0): 900}, 200, [0.2], 500)
     problems = compare(golden, {"c01": bad}, 1000.0)
-    assert len(problems) == 6
+    assert len(problems) == 7
     golden["capsules"]["c01"]["neutron"] = None
-    assert compare(golden, {"c01": Counts(1000, 500, {(0, 0): 1000}, {(0, 0): 500}, 3)}, 1000.0)[-1].endswith(
+    assert compare(golden, {"c01": Counts(1000, 500, {(0, 0): 1000}, {(0, 0): 500}, 3, [], 400)}, 1000.0)[-1].endswith(
         "without a terrain"
     )
 
