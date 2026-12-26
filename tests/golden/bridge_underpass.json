@@ -1,10 +1,10 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "scene": "bridge_underpass",
   "provenance": "own_model",
-  "description": "Expected MuonTruth rates (accepted lines, reached muons) per direction bin and expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
+  "description": "Expected MuonTruth rates (accepted straight lines, reached muons) per direction bin, the expected MuonEvent rate after scattering and the expected neutron pulse rates of every pod, by deterministic quadrature of the validated models (tools/make_golden.py).",
   "generator": "tools/make_golden.py",
-  "model_version": "0.4.0",
+  "model_version": "0.5.0",
   "scene_sha256": "36041a83890adec68b30b7ce990b8520e1ab4c24ae6e794e8f661e5799145659",
   "environment_sha256": "96730138be489cbaaedcaf37c9d92e44135f4a6de2aab1539736c6c22773961d",
   "muon_theta_max_deg": 80.0,
@@ -34,7 +34,8 @@
       "lattice": [
         2584,
         1597
-      ]
+      ],
+      "event_points": 2048
     },
     "coarse": {
       "cos_nodes": 3,
@@ -42,8 +43,10 @@
       "lattice": [
         987,
         610
-      ]
+      ],
+      "event_points": 512
     },
+    "event_points": "Kronecker points per direction node for the event rate (see kronecker)",
     "uncertainty": "absolute difference of the fine and the coarse result"
   },
   "capsules": {
@@ -58,6 +61,8 @@
         "accepted_rate_unc_hz": 0.01735596985,
         "reached_rate_hz": 4.777769062,
         "reached_rate_unc_hz": 0.01402706209,
+        "event_rate_hz": 4.726626916,
+        "event_rate_unc_hz": 0.02541148463,
         "bins": [
           {
             "theta_bin": 0,
@@ -240,6 +245,8 @@
         "accepted_rate_unc_hz": 0.01735596985,
         "reached_rate_hz": 4.747146521,
         "reached_rate_unc_hz": 0.01586557018,
+        "event_rate_hz": 4.697291198,
+        "event_rate_unc_hz": 0.03424545166,
         "bins": [
           {
             "theta_bin": 0,
@@ -422,6 +429,8 @@
         "accepted_rate_unc_hz": 0.01735596985,
         "reached_rate_hz": 4.777764158,
         "reached_rate_unc_hz": 0.01403643792,
+        "event_rate_hz": 4.727932941,
+        "event_rate_unc_hz": 0.0337390323,
         "bins": [
           {
             "theta_bin": 0,

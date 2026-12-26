@@ -23,7 +23,8 @@ never do.
 
 - ``site.json``: the as-designed geometry, layers, grids, gold maps, defects and model paths;
 - ``story.json``: the mission (carrier and pod keys, activities, rounds, park stops), frame times, the
-  defect scores, layer overlaps and moisture errors per frame, committed positions, rates and the event index;
+  defect scores, layer overlaps and moisture errors per frame, the final moisture error of the best constant
+  map, the coefficients of the layer mapper's shared fit, committed positions, rates and the event index;
 - ``maps.bin``: per frame, for each layer the excess (int8, ``EXCESS_STEP``) and √weight (uint8,
   ``SQRT_WEIGHT_STEP``), then the moisture (uint8, ``THETA_STEP``) and its confidence (uint8, 1/255:
   1 − exp(−footprint-weighted exposure / ``MOISTURE_EXPOSURE_SCALE_S``), an absolute display scale);
@@ -51,11 +52,12 @@ from typing import Any, Final
 import numpy as np
 import numpy.typing as npt
 
-from cosmic_analysis.layers import DesignExpectation, LayeredDensityMapper, design_solids
+from cosmic_analysis.layers import DesignExpectation, LayeredDensityMapper, design_solids, shared_fit
 from cosmic_analysis.mapping import GridSpec, MoistureMapper, cell_shielding
 from cosmic_analysis.telescope import SEPARATION_M
 from cosmic_analysis.viewer import DEFAULT_MIN_EXPECTED
 from cosmic_core.channels import BAR_WIDTH_M
+from cosmic_emulator import MODEL_VERSION
 from cosmic_emulator.shielding import shielding_raster
 from cosmic_live.story import gold, pods, site
 from cosmic_live.story.pods import (
@@ -432,12 +434,18 @@ def record(
             counts=np.stack([h[5] for h in merge.histograms]),
         )
     detected = sum(track.event_count for track in merge.tracks)
+    final_theta = merge.moisture.moisture_m3_m3()
+    constant = None if moisture_gold is None else gold.constant_moisture_error(final_theta, moisture_gold)
+    coefficients = shared_fit(merge.density.finished) if merge.density.finished else np.zeros(0)
     story = {
         "format": RECORDING_FORMAT,
         **mission_document(plan.mission),
         "frames": {"times_s": frame_times, "layers": len(plan.layers)},
         "scores": {"names": [d.name for d in defects], "significance": scores, "found": found},
-        "accuracy": {"layer_overlap": overlaps, "moisture_rms": moisture_errors},
+        "accuracy": {"layer_overlap": overlaps, "moisture_rms": moisture_errors,
+                     "moisture_rms_constant": None if constant is None else round(constant, 4)},
+        "fit": {"model": "ln(N/N_design) = a + b (sec theta - 1) + c ln T_design",
+                "coefficients": [round(float(v), 5) for v in coefficients]},
         "positions": merge.positions,
         "rates": {track.capsule_id: track.rates for track in merge.tracks},
         "events": {"count": len(packed), "detected": detected, "bin_s": EVENT_BIN_S * plan.time_acceleration,
@@ -461,7 +469,7 @@ def cache_key(root: Path, settings: dict[str, Any]) -> str:
     for path in sorted((root / "tables").glob("*.h5")):
         digest.update(path.name.encode())
         digest.update(str(path.stat().st_size).encode())
-    digest.update(json.dumps({**settings, "format": RECORDING_FORMAT}, sort_keys=True).encode())
+    digest.update(json.dumps({**settings, "format": RECORDING_FORMAT, "model": MODEL_VERSION}, sort_keys=True).encode())
     for module in (missions.__file__, site.__file__, gold.__file__, pods.__file__, __file__):
         if module is not None:
             digest.update(Path(module).read_bytes())

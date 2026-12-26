@@ -5,21 +5,27 @@ One :class:`Emulator` serves every capsule of the environment file (ADR-0003). E
 ``time_acceleration`` times faster (spec section 3). Per capsule and step:
 
 * **muons** (``docs/physics_models.md`` sections 2-3, 5.1): the number crossing the generation plane is
-  Poisson with mean A · rate · exposure; each is sampled, traced upward through the scene, absorbed if
-  its kinetic energy is below the energy needed, scattered (Highland) and turned into tracker hits;
+  Poisson with mean A · rate · exposure; each is sampled, traced upward through the scene, slowed down to
+  the top face of the tracker (absorbed if it stops), scattered there (Highland), and only then tested
+  for the 3-plane coincidence and turned into tracker hits (T16);
 * **neutrons** (section 4, 5.2): pulses are Poisson with the expected rate at the module position;
 * **housekeeping** and **neutron truth** once per simulated second.
 
 The generation plane is horizontal, through the highest corner of the top plane's active volume, and
 covers every line that crosses that volume for zenith angles up to θ_max: the projection of the
-volume enlarged by its height times tan θ_max. Muons are generated at the detector instead of on a
-plane above the scene (section 2.4): the sky flux is uniform over horizontal planes, so this samples
-the same lines, and the scene enters through the opacity along each line (QUESTIONS.md Q32).
+volume enlarged by its height times tan θ_max. Scattering turns each line about its point on this
+plane, so the margin uses the largest zenith angle of a line through the top and bottom planes
+instead if that exceeds θ_max (a strongly tilted pod): the region then holds every muon that scattering can
+carry into the acceptance (tested). Muons are generated at the
+detector instead of on a plane above the scene (section 2.4): the sky flux is uniform over horizontal
+planes, so this samples the same lines, and the scene enters through the opacity along each line (QUESTIONS.md Q32).
 
 Record ids: ``MuonEvent.event_id`` and ``NeutronPulse.pulse_id`` count from 0 per capsule without gaps.
-A ``MuonTruth`` of a muon that gave no event (absorbed, or no 3-plane coincidence after scattering
-and thresholds) carries ``TRUTH_ONLY_ID_BASE`` plus its own counter, so truth never leaks into the
-gaps of the event stream (QUESTIONS.md Q33).
+Truth is published for every muon whose straight line crosses all three planes and for every muon
+that reaches the detector and whose scattered line crosses them; its direction is the travel through
+the scene, before scattering. A ``MuonTruth`` of a muon that gave no event (absorbed, or no 3-plane
+coincidence after scattering and thresholds) carries ``TRUTH_ONLY_ID_BASE`` plus its own counter, so
+truth never leaks into the gaps of the event stream (QUESTIONS.md Q33).
 
 A consumer that never reads truth can switch it off (``truth=False``), and the capsules can be split over
 several emulators (``active``): every capsule has its own random streams and every pod's geometry stays
@@ -308,7 +314,12 @@ class Emulator:
         axis_v = np.array([-axis_u[1], axis_u[0], 0.0])
         u = corners_map @ axis_u
         v = corners_map @ axis_v
-        margin = depth * math.tan(self.theta_max_rad)
+        # A scattered line turns about its point on this plane and may lean more than θ_max: the margin
+        # also covers the most inclined line through the top and bottom planes (T16).
+        bottom = pose.apply(detector.plane_corners(0) + offset)
+        rise = corners_map[:, np.newaxis, :] - bottom[np.newaxis, :, :]
+        inclined = float(np.max(np.hypot(rise[..., 0], rise[..., 1]) / rise[..., 2]))
+        margin = depth * max(math.tan(self.theta_max_rad), inclined)
         low = np.array([u.min() - margin, v.min() - margin])
         high = np.array([u.max() + margin, v.max() + margin])
         return axis_u, axis_v, low, high, z_src
@@ -343,39 +354,23 @@ class Emulator:
         offset = np.array(translation_m(MUON_DETECTOR_LINK, CAPSULE_FOOTPRINT))
         local_entry = (entry - np.asarray(pose.translation_m)) @ rotation - offset
         local_travel = travel @ rotation
-        lengths, _ = self.backend.bar_path_lengths(local_entry, local_travel, self.boxes)
-        accepted = np.flatnonzero(detector.in_acceptance(lengths, self.boxes))
-        if len(accepted) == 0:
-            return []
-        upward = -travel[accepted]
-        segments = self.backend.segments(scene, entry[accepted] + RAY_START_OFFSET_M * upward, upward)
-        column = transport.build_column(segments, scene.solids)
-        cos_axis = local_travel[accepted, 2]
-        needed = transport.energy_needed_mev(
-            column,
-            self.tables.energy_threshold,
-            transport.detector_threshold_mev(self.tables.energy_threshold, cos_axis),
+        column, face_energy_mev, reached, scattered = self._propagate(
+            state, scene, entry=entry, travel=travel, kinetic_mev=sampled.kinetic_energy_mev, rotation=rotation
         )
-        kinetic = sampled.kinetic_energy_mev[accepted]
-        reached = kinetic >= needed
-        if np.any(column.opacity_kg_m2 > transport.OPACITY_LIMIT_KG_M2) and "opacity" not in state.warned:
-            state.warned.add("opacity")
-            LOGGER.warning(
-                "capsule %r: path opacity above %g kg/m2 (section 3.6)", state.capsule_id, transport.OPACITY_LIMIT_KG_M2
-            )
-        hits_by_muon = self._hits(
-            state,
-            column,
-            kinetic=kinetic,
-            reached=reached,
-            local_entry=local_entry[accepted],
-            local_travel=local_travel[accepted],
-            rotation=rotation,
-        )
+        lengths, t_mid = self.backend.bar_path_lengths(local_entry, scattered, self.boxes)
+        candidates = np.flatnonzero(reached & detector.in_acceptance(lengths, self.boxes))
+        hits_by_muon = self._hits(state, candidates, lengths=lengths, t_mid=t_mid, face_energy_mev=face_energy_mev)
+        if self.truth:
+            # QUESTION(Q33): truth for every muon whose straight line crosses all three planes, and for
+            # every muon that reaches the detector and whose scattered line crosses them.
+            straight, _ = self.backend.bar_path_lengths(local_entry, local_travel, self.boxes)
+            published = np.union1d(np.flatnonzero(detector.in_acceptance(straight, self.boxes)), candidates)
+        else:
+            published = np.fromiter(sorted(hits_by_muon), dtype=np.int64)
         messages: list[records.Message] = []
         truths: list[records.Message] = []
-        for row, index in enumerate(accepted):
-            hits = hits_by_muon.get(row)
+        for index in published:
+            hits = hits_by_muon.get(int(index))
             if hits is not None:
                 event_id = state.next_event_id
                 state.next_event_id += 1
@@ -387,11 +382,9 @@ class Emulator:
                         records.MuonEvent(header, event_id, int(times[index]), hits),
                     )
                 )
-            elif self.truth:
+            else:
                 event_id = state.next_truth_only_id
                 state.next_truth_only_id += 1
-            else:
-                continue  # neither an event nor truth to publish
             if not self.truth:
                 continue
             truths.append(
@@ -404,39 +397,67 @@ class Emulator:
                         energy_gev=float(sampled.energy_gev[index]),
                         entry=entry[index],
                         column=column,
-                        row=row,
-                        reached=bool(reached[row]),
+                        row=int(index),
+                        reached=bool(reached[index]),
                     ),
                 )
             )
         return messages + truths
 
+    def _propagate(
+        self,
+        state: _CapsuleState,
+        scene: RayScene,
+        *,
+        entry: FloatArray,
+        travel: FloatArray,
+        kinetic_mev: FloatArray,
+        rotation: FloatArray,
+    ) -> tuple[transport.Column, FloatArray, npt.NDArray[np.bool_], FloatArray]:
+        """Trace every muon through the scene, slow it down and scatter it at the tracker (sections 3.2-3.4).
+
+        Every generated muon is scattered before the 3-plane test (section 2.4, T16): scattering
+        carries muons out of the acceptance and others into it.
+
+        Returns:
+            ``(column, face_energy_mev, reached, scattered)``: the materials above each muon, its kinetic
+            energy at the top face of the tracker (0 if it stopped), whether it has enough energy left to
+            reach the bottom plane along its scattered direction, and that direction in the tracker frame.
+        """
+        upward = -travel
+        segments = self.backend.segments(scene, entry + RAY_START_OFFSET_M * upward, upward)
+        column = transport.build_column(segments, scene.solids)
+        if np.any(column.opacity_kg_m2 > transport.OPACITY_LIMIT_KG_M2) and "opacity" not in state.warned:
+            state.warned.add("opacity")
+            LOGGER.warning(
+                "capsule %r: path opacity above %g kg/m2 (section 3.6)", state.capsule_id, transport.OPACITY_LIMIT_KG_M2
+            )
+        at_face = transport.arrival(column, self.tables.energy_threshold, kinetic_mev)
+        width = transport.scattering_width_rad(column, at_face)
+        angles = state.transport_rng.standard_normal((len(travel), 2)) * width[:, np.newaxis]
+        scattered = transport.rotate_directions(travel, angles[:, 0], angles[:, 1]) @ rotation
+        alive = np.isfinite(at_face.kinetic_energy_mev)
+        face_energy_mev = np.where(alive, at_face.kinetic_energy_mev, 0.0)
+        threshold_mev = transport.detector_threshold_mev(self.tables.energy_threshold, scattered[:, 2])
+        return column, face_energy_mev, alive & (face_energy_mev >= threshold_mev), scattered
+
     def _hits(
         self,
         state: _CapsuleState,
-        column: transport.Column,
+        rows: npt.NDArray[np.int64],
         *,
-        kinetic: FloatArray,
-        reached: npt.NDArray[np.bool_],
-        local_entry: FloatArray,
-        local_travel: FloatArray,
-        rotation: FloatArray,
+        lengths: FloatArray,
+        t_mid: FloatArray,
+        face_energy_mev: FloatArray,
     ) -> dict[int, tuple[records.MuonHit, ...]]:
-        """Scatter the muons that reached the detector and turn them into hits (section 5.1)."""
-        rows = np.flatnonzero(reached)
+        """Turn the scattered muons that reached the detector and cross all three planes into hits (section 5.1)."""
         if len(rows) == 0:
             return {}
-        sub = _select(column, rows)
-        state_at = transport.arrival(sub, self.tables.energy_threshold, kinetic[rows])
-        width = transport.scattering_width_rad(sub, state_at)
-        angles = state.transport_rng.standard_normal((len(rows), 2)) * width[:, np.newaxis]
-        travel_map = local_travel[rows] @ rotation.T
-        scattered = transport.rotate_directions(travel_map, angles[:, 0], angles[:, 1]) @ rotation
-        lengths, t_mid = self.backend.bar_path_lengths(local_entry[rows], scattered, self.boxes)
-        detector_energy = np.where(np.isfinite(state_at.kinetic_energy_mev), state_at.kinetic_energy_mev, 0.0)
-        _, beta = muon.momentum_beta(np.maximum(detector_energy, 0.0))
+        _, beta = muon.momentum_beta(face_energy_mev[rows])
         speed_m_s = np.maximum(np.asarray(beta), np.finfo(np.float64).tiny) * detector.SPEED_OF_LIGHT_M_S
-        fired = self.backend.fire(lengths, t_mid, speed_m_s, self.boxes, model=self.hit_model, rng=state.detector_rng)
+        fired = self.backend.fire(
+            lengths[rows], t_mid[rows], speed_m_s, self.boxes, model=self.hit_model, rng=state.detector_rng
+        )
         result: dict[int, tuple[records.MuonHit, ...]] = {}
         for row, muon_hits in zip(rows, fired, strict=True):
             if muon_hits is None:
@@ -631,17 +652,6 @@ def _truth(
         reached_detector=reached,
         material_ids=materials,
         path_lengths_m=lengths,
-    )
-
-
-def _select(column: transport.Column, rows: npt.NDArray[np.int64]) -> transport.Column:
-    return transport.Column(
-        column.material_ids,
-        column.material[rows],
-        column.length_m[rows],
-        column.density_kg_m3[rows],
-        column.radiation_length_m[rows],
-        column.solid[rows],
     )
 
 
